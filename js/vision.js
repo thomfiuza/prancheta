@@ -130,7 +130,9 @@ const Vision = (() => {
       A.push([x, y, 1, 0, 0, 0, -x * u, -y * u]); b.push(u);
       A.push([0, 0, 0, x, y, 1, -x * v, -y * v]); b.push(v);
     }
-    return resolver(A, b);
+    const h = resolver(A, b);
+    h.push(1); // H33 é sempre 1 por convenção
+    return h;
   }
 
   function aplicar(H, x, y) {
@@ -163,7 +165,9 @@ const Vision = (() => {
     if (!det) return { ok: false, motivo: 'guias-nao-encontrados' };
     const H = homografia(Card.CANTOS, det.pontos); // canônico → imagem
     const lay = Card.visionLayout(nQuestoes);
-    const raio = Math.max(4, Math.round(img.width / 100));
+    // janela pequena: só o interior da bolha (raio ≈ 40% do raio da bolha na imagem),
+    // para não confundir o anel vazio com marcação
+    const raio = Math.max(3, Math.round(img.width / 200));
     const mapa = ([x, y]) => aplicar(H, x, y);
 
     function lerDigitos(cols, rotulo, flags) {
