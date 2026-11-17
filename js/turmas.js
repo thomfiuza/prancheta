@@ -12,8 +12,9 @@ const Turmas = (() => {
         <input type="text" id="nova-turma" placeholder="Ex.: 2º ano Edificações — turma B">
         <button id="add-turma">Criar turma</button>
       </div>
+      <div class="hint">💡 Crie uma turma por sala que você atende. Depois, <strong>toque na turma</strong> para colar a lista de alunos de uma vez.</div>
       <div class="lista">
-        ${turmas.length === 0 ? '<p class="suave">Nenhuma turma ainda. Crie a primeira acima 👆</p>' : ''}
+        ${turmas.length === 0 ? '<div class="vazio">Nenhuma turma ainda.<br>👆 Crie a primeira no quadro acima.</div>' : ''}
         ${turmas.map((t) => {
           const n = alunos.filter((a) => a.turmaId === t.id).length;
           return `<div class="linha tocado" style="cursor:pointer" onclick="location.hash='#/turma/${t.id}'">
@@ -29,7 +30,7 @@ const Turmas = (() => {
       const nome = document.getElementById('nova-turma').value.trim();
       if (!nome) return App.toast('Escreva o nome da turma');
       await DB.put('turmas', { id: uid(), nome, criadaEm: new Date().toISOString() });
-      App.toast('Turma criada ✓');
+      App.toast('Turma criada ✓ — agora toque nela para importar os alunos');
       render(v);
     };
   }
@@ -50,9 +51,10 @@ const Turmas = (() => {
           <button id="importar">Importar lista</button>
           <button class="secundario" id="add-um">Adicionar um só</button>
         </div>
-        <p class="mini">Cada aluno recebe automaticamente um <strong>código de 3 dígitos</strong>, usado no cartão-resposta.</p>
+        <p class="mini">Cada aluno recebe automaticamente um <strong>código de 3 dígitos</strong>, usado no cartão-resposta. Não precisa decorar: o código vai impresso no cartão de cada um.</p>
       </div>
       <h2>${alunos.length} aluno(s)</h2>
+      ${alunos.length === 0 ? '<div class="vazio">Cole a lista de nomes acima — pode copiar direto do diário ou da planilha, um nome por linha.<br>Números no começo da linha (1. 2. 3.) são removidos sozinhos.</div>' : ''}
       <div class="lista">
         ${alunos.map((a) => `<div class="linha">
           <span class="etiqueta">#${String(a.codigo).padStart(3, '0')}</span>

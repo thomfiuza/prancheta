@@ -55,7 +55,10 @@ def main():
             gabaritos = ["C", "A", "E"]
             for i, gab in enumerate(gabaritos):
                 page.click("#nav a[data-rota='banco']")
-                page.wait_for_selector("#q-enun")
+                page.wait_for_selector("#toggle-form")
+                if not page.locator("#q-enun").is_visible():
+                    page.click("#toggle-form")
+                page.wait_for_selector("#q-enun", state="visible")
                 page.fill("#q-tema", "Perspectiva")
                 page.fill("#q-enun", f"Questão de teste número {i+1}: assinale a alternativa correta.")
                 for letra, txt in zip("ABCDE", ["alfa", "beta", "gama", "delta", "epsilon"]):
@@ -81,8 +84,7 @@ def main():
             page.wait_for_selector("#print-area svg.aluno-card", state="attached")
             n_cards = page.locator("#print-area svg.aluno-card").count()
             assert n_cards == 5, f"esperava 5 cartões, vieram {n_cards}"
-            page.click("#btn-preview")  # a área de impressão fica oculta na tela; o preview mostra o cartão
-            page.wait_for_selector("#preview-card svg")
+            page.wait_for_selector("#preview-card svg")  # preview já aparece sozinho
             page.screenshot(path="/home/user/shots/05-imprimir.png")
             log("tela de impressão com 5 cartões personalizados")
 
@@ -129,9 +131,10 @@ def main():
                 const provas = await DB.all('provas');
                 const prova = provas[0];
                 const alunos = (await DB.all('alunos')).filter(a => a.turmaId === prova.turmaId);
+                const aluno = alunos.find(a => a.codigo === 1); // o cartão lido foi o da aluna #001
                 const g = Grading.nota(prova, resp);
                 await DB.put('correcoes', {
-                  id: uid(), provaId: prova.id, alunoId: alunos[0].id, codigoAluno: alunos[0].codigo,
+                  id: uid(), provaId: prova.id, alunoId: aluno.id, codigoAluno: aluno.codigo,
                   respostas: resp, nota: g.nota, acertos: g.acertos, total: g.total,
                   flags: [], criadaEm: new Date().toISOString(),
                 });
@@ -155,7 +158,11 @@ def main():
             page.screenshot(path="/home/user/shots/03-corrigir.png")
             page.click("#nav a[data-rota='diario']")
             page.wait_for_selector("#matriz table")
+            assert "Média" in page.inner_text("#matriz")
             page.screenshot(path="/home/user/shots/04-diario.png")
+            page.goto(BASE + "/#/ajuda")
+            page.wait_for_selector("text=Como instalar no celular")
+            page.screenshot(path="/home/user/shots/06-ajuda.png")
             log("capturas de tela salvas em /home/user/shots/")
 
             browser.close()

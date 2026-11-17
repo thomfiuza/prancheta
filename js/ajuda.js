@@ -1,0 +1,100 @@
+/* Prancheta — Ajuda: como usar cada parte e como instalar no celular */
+'use strict';
+const Ajuda = (() => {
+
+  function render(v) {
+    const podeInstalar = !!App.deferredInstall;
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    v.innerHTML = `
+      <h1>Ajuda</h1>
+
+      <div class="cartao">
+        <h2 style="margin-top:0">O que o Prancheta faz (e o que não faz)</h2>
+        <p>Ele cuida dos <strong>bastidores repetitivos</strong> da sua aula: guardar exercícios, montar provas, corrigir cartões-resposta e registrar notas.</p>
+        <p><strong>Nada muda em sala:</strong> aula presencial, prova em papel, desenho na prancheta — e quem decide cada nota é sempre você.</p>
+      </div>
+
+      <div class="cartao">
+        <h2 style="margin-top:0">O fluxo de cada avaliação</h2>
+        <ol class="passos">
+          <li><strong>Guardar</strong> seus exercícios e questões no <strong>Banco</strong> (uma vez só — fotografe a folha pronta).</li>
+          <li><strong>Montar</strong> a prova em <strong>Provas</strong>, escolhendo os itens. O app gera a folha da prova e um <strong>cartão-resposta por aluno</strong>, já com nome e código.</li>
+          <li><strong>Imprimir</strong> e aplicar em sala, como sempre.</li>
+          <li><strong>Corrigir</strong>: em <strong>Corrigir</strong>, aponte a câmera para cada cartão. A nota aparece na hora e cai no Diário.</li>
+          <li><strong>Conferir</strong> tudo no <strong>Diário</strong> e exportar a planilha quando precisar.</li>
+        </ol>
+      </div>
+
+      <div class="cartao" id="instalar">
+        <h2 style="margin-top:0">📱 Como instalar no celular</h2>
+        <p class="mini">Depois de instalado, o Prancheta tem ícone próprio e funciona <strong>sem internet</strong>.</p>
+        ${podeInstalar ? `
+        <div class="okbox">Este aparelho pode instalar direto por aqui:</div>
+        <div class="botao-linha"><button id="btn-instalar-direto">⬇️ Instalar agora</button></div>` : ''}
+        <details class="ajuda-bloco" ${ios ? '' : 'open'}>
+          <summary>Android (Chrome)</summary>
+          <ol class="passos">
+            <li>Abra o endereço do Prancheta no <strong>Chrome</strong>.</li>
+            <li>Toque no menu <strong>⋮</strong> (canto superior direito).</li>
+            <li>Toque em <strong>Instalar app</strong> ou <strong>Adicionar à tela inicial</strong>.</li>
+            <li>Pronto: o ícone 📐 aparece entre os aplicativos.</li>
+          </ol>
+        </details>
+        <details class="ajuda-bloco" ${ios ? 'open' : ''}>
+          <summary>iPhone (Safari)</summary>
+          <ol class="passos">
+            <li>Abra o endereço do Prancheta no <strong>Safari</strong>.</li>
+            <li>Toque no botão <strong>Compartilhar</strong> (quadrado com seta para cima).</li>
+            <li>Role e toque em <strong>Adicionar à Tela de Início</strong>.</li>
+            <li>Toque em <strong>Adicionar</strong>. Pronto!</li>
+          </ol>
+        </details>
+        <div class="aviso" style="margin-bottom:0">⚠️ Os dados ficam <strong>no aparelho</strong>. Se trocar de celular, leve tudo junto com <strong>Diário → Backup completo</strong> (exportar no velho, restaurar no novo).</div>
+      </div>
+
+      <div class="cartao">
+        <h2 style="margin-top:0">Dúvidas frequentes</h2>
+        <details class="ajuda-bloco">
+          <summary>Precisa de internet?</summary>
+          <p>Não. Depois de aberto a primeira vez, tudo funciona offline — inclusive a correção por câmera.</p>
+        </details>
+        <details class="ajuda-bloco">
+          <summary>Os alunos precisam de celular?</summary>
+          <p>Não. Eles recebem a prova e o cartão em papel e respondem de caneta, como sempre.</p>
+        </details>
+        <details class="ajuda-bloco">
+          <summary>E se o aluno rasurar o cartão?</summary>
+          <p>O app avisa com um alerta amarelo e mostra a leitura questão a questão — você confere e decide antes de salvar.</p>
+        </details>
+        <details class="ajuda-bloco">
+          <summary>Corrigi errado. E agora?</summary>
+          <p>É só fotografar o mesmo cartão de novo: a leitura nova <strong>substitui</strong> a anterior.</p>
+        </details>
+        <details class="ajuda-bloco">
+          <summary>Meus dados ficam aonde?</summary>
+          <p>Somente neste aparelho (nada vai para a internet). Faça backups regulares em <strong>Diário → Backup completo</strong>.</p>
+        </details>
+      </div>
+
+      <div class="cartao">
+        <h2 style="margin-top:0">Dicas de impressão do cartão-resposta</h2>
+        <ul>
+          <li>Imprima em <strong>100% de escala</strong> (sem "ajustar à página").</li>
+          <li>Papel sulfite comum, preto e branco, é suficiente.</li>
+          <li>Confira se os <strong>4 quadrados dos cantos</strong> saíram nítidos e completos.</li>
+          <li>Oriente os alunos a preencher a bolinha <strong>por inteiro</strong>, com caneta preta ou azul.</li>
+        </ul>
+      </div>`;
+
+    if (podeInstalar) {
+      document.getElementById('btn-instalar-direto').onclick = async () => {
+        App.deferredInstall.prompt();
+        await App.deferredInstall.userChoice;
+        App.clearInstall();
+        render(v);
+      };
+    }
+  }
+
+  return { render };
+})();
