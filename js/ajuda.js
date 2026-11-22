@@ -49,7 +49,29 @@ const Ajuda = (() => {
             <li>Toque em <strong>Adicionar</strong>. Pronto!</li>
           </ol>
         </details>
-        <div class="aviso" style="margin-bottom:0">⚠️ Os dados ficam <strong>no aparelho</strong>. Se trocar de celular, leve tudo junto com <strong>Diário → Backup completo</strong> (exportar no velho, restaurar no novo).</div>
+        <details class="ajuda-bloco">
+          <summary>Computador (Windows / Linux — Chrome ou Edge)</summary>
+          <ol class="passos">
+            <li>Abra o endereço do Prancheta no <strong>Chrome</strong> ou <strong>Edge</strong>.</li>
+            <li>Olhe o lado direito da <strong>barra de endereço</strong>: vai aparecer um ícone de instalação (um monitoresinho com uma seta ⤓).</li>
+            <li>Clique nele → <strong>Instalar</strong>.</li>
+            <li>Pronto: o Prancheta abre em <strong>janela própria</strong>, com ícone no menu Iniciar e na barra de tarefas (dá para fixar).</li>
+          </ol>
+          <p class="mini">Não apareceu o ícone? Menu <strong>⋮</strong> → <strong>Salvar e compartilhar</strong> → <strong>Instalar página como app</strong> (no Edge: <strong>Aplicativos → Instalar</strong>). Firefox não instala — use Chrome ou Edge.</p>
+          <p class="mini">No Mac (Safari): menu <strong>Arquivo → Adicionar ao Dock</strong>.</p>
+        </details>
+        <details class="ajuda-bloco">
+          <summary>🔄 Usar celular E computador juntos</summary>
+          <p>Cada aparelho guarda <strong>sua própria cópia</strong> dos dados — nada sincroniza sozinho (é o preço da privacidade total).</p>
+          <p><strong>Combinação que funciona melhor:</strong></p>
+          <ul>
+            <li><strong>Computador</strong> → preparar: digitar o Banco com teclado, montar provas, imprimir as folhas;</li>
+            <li><strong>Celular</strong> → corrigir: a câmera lê os cartões e as notas caem no Diário.</li>
+          </ul>
+          <p>Para levar os dados de um para o outro: <strong>Diário → Backup completo</strong> no aparelho de origem → mande o arquivo (e-mail, WhatsApp, pen drive) → <strong>Diário → Restaurar backup</strong> no de destino.</p>
+          <p class="mini" style="margin-bottom:0">⚠️ Restaurar <strong>substitui tudo</strong> o que está no aparelho de destino. Então o ideal é: prepara no computador → leva pro celular <strong>antes</strong> de começar a corrigir → a partir daí, corrige sempre pelo celular.</p>
+        </details>
+        <div class="aviso" style="margin-bottom:0">⚠️ Os dados ficam <strong>no aparelho</strong>. Se trocar de celular ou computador, leve tudo junto com <strong>Diário → Backup completo</strong> (exportar no velho, restaurar no novo).</div>
       </div>
 
       <div class="cartao">
