@@ -1,7 +1,11 @@
-/* Prancheta — Diário: notas por turma, médias, exportação CSV e backup completo */
+/* Prancheta — Diário: notas por turma, médias, exportação CSV,
+   sincronização entre aparelhos (por mudanças) e backup completo */
 'use strict';
 const Diario = (() => {
+  const LOJAS_SYNC = ['turmas', 'alunos', 'questoes', 'provas', 'correcoes'];
+  const quando = (r) => (r && (r.atualizadoEm || r.criadaEm)) || '';
 
+  /* ---------- CSV ---------- */
   async function csv(turmaId) {
     const [correcoes, provas, alunos, turmas] = await Promise.all([
       DB.all('correcoes'), DB.all('provas'), DB.all('alunos'), DB.all('turmas'),
@@ -35,6 +39,72 @@ const Diario = (() => {
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
 
+  /* No celular, oferece o menu de compartilhamento (WhatsApp, e-mail, Drive...) */
+  async function compartilharOuBaixar(nomeArq, conteudo) {
+    const arq = new File([conteudo], nomeArq, { type: 'application/json' });
+    if (navigator.canShare && navigator.canShare({ files: [arq] })) {
+      try { await navigator.share({ files: [arq], title: 'Prancheta — sincronização' }); return; }
+      catch (e) { if (e.name === 'AbortError') return; }
+    }
+    baixar(nomeArq, conteudo, 'application/json');
+  }
+
+  /* ---------- SINCRONIZAÇÃO POR MUDANÇAS ----------
+     Exporta só o que mudou desde o último envio; na importação, os dados se
+     MESCLAM (quem foi alterado por último vence) — nada é substituído à força. */
+  async function syncExport(tudo) {
+    const cfg = await App.getCfg();
+    const desde = tudo ? null : (cfg.ultimoSync || null);
+    const dados = {};
+    for (const l of LOJAS_SYNC) {
+      const todos = await DB.all(l);
+      dados[l] = desde ? todos.filter((r) => quando(r) > desde) : todos;
+    }
+    dados.config = [cfg]; // contadores de código viajam junto
+    const lix = (await DB.get('config', 'lixeira')) || { itens: [] };
+    dados._lixeira = desde ? lix.itens.filter((i) => i.em > desde) : lix.itens;
+    cfg.ultimoSync = new Date().toISOString();
+    await App.saveCfg(cfg);
+    return JSON.stringify({ tipo: 'sync', versao: 1, geradoEm: cfg.ultimoSync, dados }, null, 2);
+  }
+
+  async function syncImport(texto) {
+    const obj = JSON.parse(texto);
+    if (!obj || obj.tipo !== 'sync' || !obj.dados) {
+      throw new Error('este arquivo não é uma sincronização do Prancheta');
+    }
+    const res = { novos: 0, atualizados: 0, iguais: 0, removidos: 0 };
+    for (const l of LOJAS_SYNC) {
+      for (const rec of (obj.dados[l] || [])) {
+        const local = await DB.get(l, rec.id);
+        if (!local) { await DB.putRaw(l, rec); res.novos++; }
+        else if (quando(rec) > quando(local)) { await DB.putRaw(l, rec); res.atualizados++; }
+        else { res.iguais++; }
+      }
+    }
+    // exclusões vindas do outro aparelho
+    const lixLocal = (await DB.get('config', 'lixeira')) || { id: 'lixeira', itens: [] };
+    let lixMudou = false;
+    for (const t of (obj.dados._lixeira || [])) {
+      const local = await DB.get(t.loja, t.id);
+      if (local && quando(local) <= t.em) { await DB.delRaw(t.loja, t.id); res.removidos++; }
+      const jaTem = lixLocal.itens.find((i) => i.loja === t.loja && i.id === t.id);
+      if (!jaTem) { lixLocal.itens.push(t); lixMudou = true; }
+      else if (jaTem.em < t.em) { jaTem.em = t.em; lixMudou = true; }
+    }
+    if (lixMudou) await DB.putRaw('config', lixLocal);
+    // contadores de código: fica o maior dos dois lados (evita códigos repetidos)
+    const cfgRemoto = (obj.dados.config || []).find((c) => c.id === 'cfg');
+    if (cfgRemoto) {
+      const cfgLocal = await App.getCfg();
+      cfgLocal.nextAlunoCode = Math.max(cfgLocal.nextAlunoCode, cfgRemoto.nextAlunoCode || 1);
+      cfgLocal.nextProvaCode = Math.max(cfgLocal.nextProvaCode, cfgRemoto.nextProvaCode || 1);
+      await App.saveCfg(cfgLocal);
+    }
+    return res;
+  }
+
+  /* ---------- interface ---------- */
   function fmtNota(n) { return String(Math.round(n * 10) / 10).replace('.', ','); }
 
   async function render(v) {
@@ -47,6 +117,21 @@ const Diario = (() => {
       <label>Turma</label>
       <select id="sel-turma">${turmas.map((t) => `<option value="${t.id}">${App.esc(t.nome)}</option>`).join('')}</select>
       <div id="matriz"></div>
+
+      <div class="cartao">
+        <h2 style="margin-top:0">🔄 Sincronizar celular ↔ computador</h2>
+        <p class="mini" style="margin-top:0">Leva só as <strong>mudanças</strong> de um aparelho para o outro e <strong>junta</strong> com o que já existe — nada é substituído à força.</p>
+        <div class="hint" style="margin:8px 0">📱 Fotografou folhas no celular? Exporte as mudanças → importe no 💻 computador e organize com teclado e mouse. Montou a prova no PC? Mesmo caminho de volta.</div>
+        <div class="botao-linha">
+          <button id="sync-exp">📤 Exportar mudanças</button>
+          <label class="botao secundario" style="cursor:pointer">📥 Importar mudanças
+            <input type="file" id="sync-imp" accept="application/json,.json" style="display:none">
+          </label>
+        </div>
+        <p class="mini">Primeira vez num aparelho novo? Use <a href="#" id="sync-exp-tudo"><strong>exportar TUDO</strong></a> (uma vez só).</p>
+        <div id="sync-resultado"></div>
+      </div>
+
       <div class="cartao">
         <h2 style="margin-top:0">Exportar e backup</h2>
         <div class="botao-linha">
@@ -55,10 +140,10 @@ const Diario = (() => {
         </div>
         <div class="botao-linha">
           <label class="botao secundario" style="cursor:pointer">📥 Restaurar backup
-            <input type="file" id="imp-json" accept="application/json" style="display:none">
+            <input type="file" id="imp-json" accept="application/json,.json" style="display:none">
           </label>
         </div>
-        <p class="mini">O backup guarda TUDO (turmas, banco, provas e notas) num arquivo só. Guarde uma cópia no computador de tempos em tempos — ele é sua garantia se trocar de aparelho.</p>
+        <p class="mini">O backup completo é sua segurança contra perda do aparelho: guarda TUDO num arquivo só. <strong>Atenção:</strong> restaurar um backup <strong>substitui</strong> todos os dados atuais — para o dia a dia entre celular e PC, prefira a sincronização acima, que mescla sem apagar.</p>
       </div>`}`;
 
     if (!turmas.length) return;
@@ -110,6 +195,38 @@ const Diario = (() => {
       <p class="mini">${correcoes.filter((c) => provasT.some((p) => p.id === c.provaId)).length} correção(ões) registradas nesta turma · as médias consideram só os cartões já lidos.</p>`;
     }
 
+    /* --- sincronização --- */
+    document.getElementById('sync-exp').onclick = async () => {
+      const selo = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+      await compartilharOuBaixar(`prancheta-mudancas-${selo}.json`, await syncExport(false));
+      App.toast('Mudanças exportadas ✓ — envie o arquivo para o outro aparelho');
+    };
+    document.getElementById('sync-exp-tudo').onclick = async (e) => {
+      e.preventDefault();
+      const selo = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+      await compartilharOuBaixar(`prancheta-tudo-${selo}.json`, await syncExport(true));
+      App.toast('Exportação completa gerada ✓');
+    };
+    document.getElementById('sync-imp').onchange = (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      const rd = new FileReader();
+      rd.onload = async () => {
+        try {
+          const r = await syncImport(rd.result);
+          document.getElementById('sync-resultado').innerHTML =
+            `<div class="okbox">✓ Sincronizado: <strong>${r.novos}</strong> novo(s), <strong>${r.atualizados}</strong> atualizado(s), <strong>${r.removidos}</strong> removido(s), ${r.iguais} já estavam iguais.</div>`;
+          App.toast('Sincronização concluída ✓');
+          render(v);
+        } catch (err) {
+          document.getElementById('sync-resultado').innerHTML =
+            `<div class="errobox">Não consegui importar: ${App.esc(err.message)}</div>`;
+        }
+      };
+      rd.readAsText(f);
+    };
+
+    /* --- exportações clássicas --- */
     document.getElementById('exp-csv').onclick = async () => {
       const t = turmas.find((x) => x.id === sel.value);
       baixar(`notas-${(t ? t.nome : 'turma').replace(/\W+/g, '-').toLowerCase()}.csv`, await csv(sel.value), 'text/csv;charset=utf-8');
@@ -135,7 +252,7 @@ const Diario = (() => {
           if (!obj.dados) throw new Error('arquivo inválido');
           for (const l of ['turmas', 'alunos', 'questoes', 'provas', 'correcoes', 'config']) {
             await DB.clear(l);
-            if (obj.dados[l] && obj.dados[l].length) await DB.bulkPut(l, obj.dados[l]);
+            if (obj.dados[l] && obj.dados[l].length) await DB.bulkPutRaw(l, obj.dados[l]);
           }
           App.toast('Backup restaurado ✓');
           App.ir();
@@ -147,5 +264,5 @@ const Diario = (() => {
     };
   }
 
-  return { render, csv };
+  return { render, csv, syncExport, syncImport };
 })();

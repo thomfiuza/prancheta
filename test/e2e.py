@@ -165,6 +165,42 @@ def main():
             page.screenshot(path="/home/user/shots/06-ajuda.png")
             log("capturas de tela salvas em /home/user/shots/")
 
+            # 8. sincronização entre aparelhos (segundo contexto = segundo aparelho)
+            log("testando sincronização entre aparelhos…")
+            ctx_b = browser.new_context()
+            pb = ctx_b.new_page()
+            pb.goto(BASE)
+            pb.wait_for_selector("#nav")
+
+            sync_a = page.evaluate("Diario.syncExport(true)")
+            res_imp = pb.evaluate("(txt) => Diario.syncImport(txt)", sync_a)
+            assert res_imp["novos"] >= 11, res_imp  # turma + 5 alunos + 3 questões + prova + correção
+            assert len(pb.evaluate("DB.all('turmas')")) == 1
+            log("aparelho B recebeu tudo do aparelho A (mescla sem substituir)")
+
+            pb.evaluate("""(async () => {
+              const t = (await DB.all('turmas'))[0];
+              t.nome = '2º Edificações B (revisado)';
+              await DB.put('turmas', t);
+            })()""")
+            sync_b = pb.evaluate("Diario.syncExport(true)")
+            res_a = page.evaluate("(txt) => Diario.syncImport(txt)", sync_b)
+            assert res_a["atualizados"] >= 1, res_a
+            nome_a = page.evaluate("(async () => (await DB.all('turmas'))[0].nome)()")
+            assert "revisado" in nome_a, nome_a
+            log("edição no B chegou no A (quem mudou por último vence)")
+
+            page.evaluate("""(async () => {
+              const t = (await DB.all('turmas'))[0];
+              await DB.del('turmas', t.id);
+            })()""")
+            sync_a2 = page.evaluate("Diario.syncExport(true)")
+            res_b2 = pb.evaluate("(txt) => Diario.syncImport(txt)", sync_a2)
+            assert res_b2["removidos"] >= 1, res_b2
+            assert len(pb.evaluate("DB.all('turmas')")) == 0
+            ctx_b.close()
+            log("exclusão no A viajou e removeu no B (lápides funcionam)")
+
             browser.close()
             if erros:
                 print("\nERROS DE CONSOLE/PÁGINA:")

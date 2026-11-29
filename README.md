@@ -10,7 +10,8 @@ Feito sob medida para uso em sala 100% presencial e de papel: o app cuida só do
 - 🗂️ **Banco de questões** — digite questões objetivas (A–E) ou fotografe folhas de exercício; etiquete por tema e dificuldade.
 - 📝 **Montagem de prova** — escolha itens do banco, defina pesos, e gere uma página de impressão com: a prova (Parte 1 objetiva + Parte 2 prática) e **um cartão-resposta por aluno**, já com nome e códigos preenchidos. Imprima ou salve em PDF (escala 100%).
 - 📷 **Correção por câmera** — aponte para o cartão: o app encontra os 4 quadrados-guia, lê os códigos e as bolhas, compara com o gabarito e registra a nota. Rasuras e marcações duplas são sinalizadas para revisão — a palavra final é sempre da professora. No computador, dá para ler a partir de uma foto do cartão.
-- 📊 **Diário** — matriz de notas por turma, exportação em CSV (abre no Excel) e **backup completo em JSON** (restaurável).
+- 📊 **Diário** — matriz de notas por turma com médias, exportação em CSV (abre no Excel) e **backup completo em JSON** (restaurável).
+- 🔄 **Sincronização entre aparelhos** — exporta só as mudanças e mescla no outro aparelho (quem mudou por último vale; exclusões viajam junto). Celular fotografa e corrige, computador organiza e imprime, sem internet e sem conta.
 
 ## O que vem nas próximas fases
 
