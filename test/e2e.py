@@ -1,0 +1,174 @@
+#!/usr/bin/env python3
+"""Teste de ponta a ponta do Prancheta (Fase 1).
+Sobe o app localmente, executa o fluxo completo pela interface e valida a
+leitura óptica do cartão-resposta com uma marcação sintética."""
+import json
+import subprocess
+import sys
+import time
+
+from playwright.sync_api import sync_playwright
+
+PORTA = 8791
+BASE = f"http://localhost:{PORTA}"
+RESPOSTAS_MARCADAS = ["C", "A", "E"]  # o que o "aluno" vai marcar
+
+
+def log(msg):
+    print(f"  → {msg}")
+
+
+def main():
+    server = subprocess.Popen(
+        [sys.executable, "-m", "http.server", str(PORTA)],
+        cwd="/home/user/prancheta-app",
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    time.sleep(1.0)
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page(viewport={"width": 420, "height": 900})
+            erros = []
+            page.on("pageerror", lambda e: erros.append(str(e)))
+            page.on("console", lambda m: erros.append(m.text) if m.type == "error" else None)
+
+            # 0. banco limpo
+            page.goto(BASE)
+            page.evaluate("indexedDB.deleteDatabase('prancheta-db')")
+            page.reload()
+            page.wait_for_selector("text=Primeiros passos")
+            log("app abriu com banco limpo")
+
+            # 1. turma + alunos pela interface
+            page.click("#nav a[data-rota='turmas']")
+            page.fill("#nova-turma", "2º Edificações B")
+            page.click("#add-turma")
+            page.wait_for_selector("text=Turma criada", timeout=3000)
+            page.click("text=2º Edificações B")
+            page.fill("#cola-nomes", "1. Ana Beatriz Silva\n2. Bruno Costa\n3. Carla Souza\n4. Diego Ramos\n5. Elisa Ferreira")
+            page.click("#importar")
+            page.wait_for_selector("text=5 aluno(s)")
+            log("turma criada com 5 alunos importados")
+
+            # 2. três questões objetivas (gabaritos C, A, E)
+            gabaritos = ["C", "A", "E"]
+            for i, gab in enumerate(gabaritos):
+                page.click("#nav a[data-rota='banco']")
+                page.wait_for_selector("#q-enun")
+                page.fill("#q-tema", "Perspectiva")
+                page.fill("#q-enun", f"Questão de teste número {i+1}: assinale a alternativa correta.")
+                for letra, txt in zip("ABCDE", ["alfa", "beta", "gama", "delta", "epsilon"]):
+                    page.fill(f"#alt-{letra}", f"{txt} {i+1}")
+                page.click(f"#correta-chips .chip[data-c='{gab}']")
+                page.click("#salvar-q")
+                page.wait_for_selector(f"text=Questão de teste número {i+1}", timeout=3000)
+            log("3 questões guardadas no banco")
+
+            # 3. montar prova
+            page.click("#nav a[data-rota='provas']")
+            page.click("#nova")
+            page.fill("#p-titulo", "Avaliação 1 — Teste E2E")
+            page.fill("#p-data", "2026-10-20")
+            for linha in page.query_selector_all("#picker .linha"):
+                linha.click()
+            page.click("#salvar-prova")
+            page.wait_for_selector("text=Gabarito da parte objetiva")
+            log("prova montada com gabarito C, A, E")
+
+            # 4. tela de impressão: 1 prova + 5 cartões
+            page.click("#btn-imprimir")
+            page.wait_for_selector("#print-area svg.aluno-card", state="attached")
+            n_cards = page.locator("#print-area svg.aluno-card").count()
+            assert n_cards == 5, f"esperava 5 cartões, vieram {n_cards}"
+            page.click("#btn-preview")  # a área de impressão fica oculta na tela; o preview mostra o cartão
+            page.wait_for_selector("#preview-card svg")
+            page.screenshot(path="/home/user/shots/05-imprimir.png")
+            log("tela de impressão com 5 cartões personalizados")
+
+            # 5. leitura óptica: rasteriza o 1º cartão, marca respostas, lê
+            resultado = page.evaluate("""async ([marcadas]) => {
+              const svg = document.querySelector('#print-area svg.aluno-card').outerHTML;
+              const img = new Image();
+              img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+              await img.decode();
+              // canvas "da câmera" com leve rotação e sombra
+              const cv = document.createElement('canvas');
+              cv.width = 1100; cv.height = 1500;
+              const c = cv.getContext('2d');
+              c.fillStyle = '#cfcfcf'; c.fillRect(0, 0, cv.width, cv.height);
+              c.translate(550, 750); c.rotate(0.015); c.translate(-550, -750);
+              c.drawImage(img, 50, 40, 1000, 1414);
+              const mapa = (x, y) => {
+                const rad = 0.015, cx = x + 50, cy = y + 40;
+                const dx = cx - 550, dy = cy - 750;
+                return [550 + dx * Math.cos(rad) - dy * Math.sin(rad),
+                        750 + dx * Math.sin(rad) + dy * Math.cos(rad)];
+              };
+              const n = 3;
+              c.fillStyle = '#000';
+              marcadas.forEach((letra, i) => {
+                const k = 'ABCDE'.indexOf(letra);
+                const pos = Card.respostaPos(i, n).bolhas[k];
+                const [mx, my] = mapa(pos[0], pos[1]);
+                c.beginPath(); c.arc(mx, my, 12, 0, 7); c.fill();
+              });
+              const r = Vision.lerCartao(cv, n);
+              return { ...r };
+            }""", [RESPOSTAS_MARCADAS])
+            print("  leitura óptica:", json.dumps(resultado, ensure_ascii=False))
+            assert resultado["ok"], f"leitura falhou: {resultado}"
+            assert resultado["alunoCode"] == 1, f"aluno errado: {resultado['alunoCode']}"
+            assert resultado["respostas"] == RESPOSTAS_MARCADAS, f"respostas erradas: {resultado['respostas']}"
+            assert not resultado["flags"], f"flags inesperadas: {resultado['flags']}"
+            log("cartão lido: aluno #001, respostas C, A, E — corretas")
+
+            # 6. nota e diário
+            nota = page.evaluate("""([resp]) => {
+              return (async () => {
+                const provas = await DB.all('provas');
+                const prova = provas[0];
+                const alunos = (await DB.all('alunos')).filter(a => a.turmaId === prova.turmaId);
+                const g = Grading.nota(prova, resp);
+                await DB.put('correcoes', {
+                  id: uid(), provaId: prova.id, alunoId: alunos[0].id, codigoAluno: alunos[0].codigo,
+                  respostas: resp, nota: g.nota, acertos: g.acertos, total: g.total,
+                  flags: [], criadaEm: new Date().toISOString(),
+                });
+                return { nota: g.nota, csv: await Diario.csv(prova.turmaId) };
+              })();
+            }""", [RESPOSTAS_MARCADAS])
+            print("  CSV obtido:", repr(nota["csv"][:300]), "| nota:", nota["nota"])
+            assert nota["nota"] == 10.0, f"nota errada: {nota['nota']}"
+            assert "Ana Beatriz Silva" in nota["csv"] and '"10"' in nota["csv"], "CSV do diário incorreto"
+            log("nota 10 calculada e diário/CSV consistentes")
+
+            # 7. telas para conferência visual
+            page.goto(BASE + "/#/")
+            page.wait_for_selector(".grade-cards")
+            page.screenshot(path="/home/user/shots/01-inicio.png")
+            page.click("#nav a[data-rota='banco']")
+            page.wait_for_selector(".lista .linha")
+            page.screenshot(path="/home/user/shots/02-banco.png")
+            page.click("#nav a[data-rota='corrigir']")
+            page.wait_for_selector(".lista .linha")
+            page.screenshot(path="/home/user/shots/03-corrigir.png")
+            page.click("#nav a[data-rota='diario']")
+            page.wait_for_selector("#matriz table")
+            page.screenshot(path="/home/user/shots/04-diario.png")
+            log("capturas de tela salvas em /home/user/shots/")
+
+            browser.close()
+            if erros:
+                print("\nERROS DE CONSOLE/PÁGINA:")
+                for e in erros:
+                    print("  !", e)
+                return 1
+            print("\n✅ E2E PASSOU — fluxo completo funcionando")
+            return 0
+    finally:
+        server.terminate()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
