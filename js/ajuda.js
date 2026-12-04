@@ -61,15 +61,15 @@ const Ajuda = (() => {
           <p class="mini">No Mac (Safari): menu <strong>Arquivo → Adicionar ao Dock</strong>.</p>
         </details>
         <details class="ajuda-bloco">
-          <summary>🔄 Usar celular E computador juntos</summary>
-          <p>Cada aparelho guarda <strong>sua própria cópia</strong> dos dados — nada sincroniza sozinho (é o preço da privacidade total).</p>
-          <p><strong>Combinação que funciona melhor:</strong></p>
-          <ul>
-            <li><strong>Computador</strong> → preparar: digitar o Banco com teclado, montar provas, imprimir as folhas;</li>
-            <li><strong>Celular</strong> → corrigir: a câmera lê os cartões e as notas caem no Diário.</li>
-          </ul>
-          <p>Para levar os dados de um para o outro: <strong>Diário → Backup completo</strong> no aparelho de origem → mande o arquivo (e-mail, WhatsApp, pen drive) → <strong>Diário → Restaurar backup</strong> no de destino.</p>
-          <p class="mini" style="margin-bottom:0">⚠️ Restaurar <strong>substitui tudo</strong> o que está no aparelho de destino. Então o ideal é: prepara no computador → leva pro celular <strong>antes</strong> de começar a corrigir → a partir daí, corrige sempre pelo celular.</p>
+          <summary>🔄 Usar celular E computador juntos (sincronização)</summary>
+          <p>Cada aparelho guarda sua própria cópia dos dados (privacidade total, sem internet). Para deixar os dois iguais, existe a <strong>sincronização por mudanças</strong>:</p>
+          <ol class="passos">
+            <li>No aparelho onde você trabalhou: <strong>Diário → 📤 Exportar mudanças</strong>. No celular, dá para mandar o arquivo direto por WhatsApp ou e-mail.</li>
+            <li>No outro aparelho: <strong>Diário → 📥 Importar mudanças</strong> e escolher o arquivo.</li>
+            <li>Pronto! As mudanças se <strong>juntam</strong> — quem foi alterado por último vale, e nada é apagado à força.</li>
+          </ol>
+          <p><strong>Rotina que funciona melhor:</strong> 📱 celular <strong>fotografa</strong> folhas e <strong>corrige</strong> cartões · 💻 computador <strong>digita</strong> o Banco, <strong>monta</strong> provas e <strong>imprime</strong>. Sincronize sempre que trocar de aparelho.</p>
+          <p class="mini" style="margin-bottom:0">💡 Dica: crie alunos e provas sempre no <strong>mesmo</strong> aparelho (ou sincronize antes), para os códigos nunca se repetirem. O <strong>Backup completo</strong> continua valendo como seguro contra perda do aparelho — ele, sim, substitui tudo ao restaurar.</p>
         </details>
         <div class="aviso" style="margin-bottom:0">⚠️ Os dados ficam <strong>no aparelho</strong>. Se trocar de celular ou computador, leve tudo junto com <strong>Diário → Backup completo</strong> (exportar no velho, restaurar no novo).</div>
       </div>
