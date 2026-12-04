@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#1d4ed8">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>Prancheta — Assistente da Professora</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<header id="topo">
+  <div class="topo-inner">
+    <span class="logo">📐 Prancheta</span>
+    <span class="subtitulo">assistente da professora</span>
+  </div>
+</header>
+
+<main id="view" class="screen"></main>
+
+<nav id="nav">
+  <a href="#/" data-rota="">🏠<span>Início</span></a>
+  <a href="#/turmas" data-rota="turmas">👥<span>Turmas</span></a>
+  <a href="#/banco" data-rota="banco">🗂️<span>Banco</span></a>
+  <a href="#/provas" data-rota="provas">📝<span>Provas</span></a>
+  <a href="#/corrigir" data-rota="corrigir">📷<span>Corrigir</span></a>
+  <a href="#/diario" data-rota="diario">📊<span>Diário</span></a>
+</nav>
+
+<script src="js/db.js"></script>
+<script src="js/cardlayout.js"></script>
+<script src="js/vision.js"></script>
+<script src="js/app.js"></script>
+<script src="js/turmas.js"></script>
+<script src="js/banco.js"></script>
+<script src="js/prova.js"></script>
+<script src="js/corrigir.js"></script>
+<script src="js/diario.js"></script>
+<script>
+  App.iniciar();
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('sw.js').catch(()=>{});
+  }
+</script>
+</body>
+</html>
