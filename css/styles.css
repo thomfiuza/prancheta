@@ -123,3 +123,32 @@ th{background:#efeadf;}
   .aluno-card{page-break-before:always; display:block; margin:0 auto;}
 }
 @page{size:A4; margin:10mm;}
+
+/* ===== melhorias de usabilidade (didática) ===== */
+.passo{display:flex; gap:10px; align-items:center; margin:16px 0 8px;}
+.passo .n{flex:0 0 auto; width:28px; height:28px; border-radius:50%; background:var(--azul); color:#fff; font-weight:800; display:flex; align-items:center; justify-content:center; font-size:.92rem;}
+.passo .t{font-weight:800; font-size:1rem;}
+.hint{background:var(--azul-suave); border-radius:10px; padding:10px 13px; font-size:.87rem; color:#2b3f6e; margin:10px 0;}
+.hint a{color:var(--azul);}
+.vazio{border:2px dashed var(--linha); border-radius:12px; padding:20px 16px; text-align:center; color:var(--suave); margin:12px 0; font-size:.92rem;}
+.checkline{display:flex; gap:12px; align-items:center; padding:10px 4px; border-bottom:1px solid var(--linha); text-decoration:none; color:var(--tinta);}
+.checkline:last-child{border-bottom:none;}
+.checkline .ck{flex:0 0 auto; width:26px; height:26px; border-radius:50%; border:2px solid var(--linha); display:flex; align-items:center; justify-content:center; font-weight:800; font-size:.85rem; color:var(--suave); background:#fff;}
+.checkline.feita .ck{background:var(--verde); border-color:var(--verde); color:#fff;}
+.checkline.feita .t{color:var(--suave); text-decoration:line-through;}
+.checkline .cx{flex:1; line-height:1.35;}
+.checkline .cx .t{font-weight:700;}
+.checkline .cx .d{font-size:.82rem; color:var(--suave);}
+.barra{height:12px; background:#e9e4d8; border-radius:999px; overflow:hidden; margin:8px 0 4px;}
+.barra > div{height:100%; background:var(--verde); border-radius:999px; transition:width .3s;}
+details.ajuda-bloco{background:var(--papel); border:1px solid var(--linha); border-radius:12px; padding:11px 15px; margin:10px 0;}
+details.ajuda-bloco summary{font-weight:700; cursor:pointer; font-size:.95rem;}
+#btn-ajuda{margin-left:auto; text-decoration:none; font-size:1.25rem; padding:2px 6px;}
+.banner-status{padding:11px 14px; border-radius:10px; font-weight:600; text-align:center; margin:10px 0; font-size:.92rem;}
+.banner-status.procurando{background:#efe9dc; color:#6b6353;}
+.banner-status.achou{background:var(--verde-suave); color:var(--verde);}
+.recentes{display:flex; flex-wrap:wrap; gap:8px; margin:8px 0;}
+.recentes .pill{background:var(--verde-suave); color:var(--verde); border-radius:999px; padding:6px 13px; font-size:.84rem; font-weight:700;}
+ol.passos{list-style:none; counter-reset:p; padding-left:0;}
+ol.passos li{counter-increment:p; padding-left:40px; position:relative; margin:13px 0;}
+ol.passos li::before{content:counter(p); position:absolute; left:0; top:1px; width:26px; height:26px; border-radius:50%; background:var(--azul); color:#fff; font-weight:800; text-align:center; line-height:26px; font-size:.88rem;}

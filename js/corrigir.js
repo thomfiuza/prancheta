@@ -12,6 +12,15 @@ const Corrigir = (() => {
     v.innerHTML = `
       <h1>Corrigir com a câmera</h1>
       <p class="suave">Escolha a prova e aponte a câmera para cada cartão-resposta. A nota é registrada no Diário automaticamente.</p>
+      <details class="ajuda-bloco">
+        <summary>❓ Como funciona a correção</summary>
+        <ol class="passos" style="margin-top:10px">
+          <li>Abra a prova na lista abaixo e <strong>ligue a câmera</strong>.</li>
+          <li>Aponte para o cartão inteiro, com os <strong>4 quadrados dos cantos</strong> visíveis.</li>
+          <li>Quando a moldura ficar <strong>verde</strong>, segure firme: a leitura é automática.</li>
+          <li>Confira o nome, a nota e os avisos (rasuras) e toque em <strong>Salvar e próximo</strong>.</li>
+        </ol>
+      </details>
       <div class="lista">
         ${provas.length === 0 ? '<div class="aviso">Monte uma prova primeiro, em <a href="#/provas">Provas</a>.</div>' : ''}
         ${provas.map((p) => {
@@ -40,6 +49,10 @@ const Corrigir = (() => {
       <p><a href="#/corrigir">‹ Correções</a></p>
       <h1>${App.esc(prova.titulo)}</h1>
       <p class="mini">Turma: ${App.esc(turma ? turma.nome : '')} · código da prova ${String(prova.code).padStart(2, '0')} · ${prova.cardItens.length} questões</p>
+      <details class="ajuda-bloco">
+        <summary>❓ Dica rápida</summary>
+        <p style="margin:8px 0 4px">Moldura <strong>verde</strong> = cartão reconhecido; segure firme que a leitura acontece sozinha. Sem câmera disponível? Use <em>"Escolher foto do cartão"</em>.</p>
+      </details>
       <div class="camara-wrap">
         <video id="cam" autoplay playsinline muted style="display:none"></video>
         <canvas id="overlay" class="overlay"></canvas>
@@ -52,9 +65,12 @@ const Corrigir = (() => {
           </label>
         </div>
       </div>
-      <div id="status" class="mini center" style="margin:8px 0"></div>
+      <div id="status" class="banner-status procurando" style="display:none"></div>
       <div id="resultado"></div>
-      <div class="cartao"><div id="progresso"></div></div>`;
+      <div class="cartao">
+        <div id="progresso"></div>
+        <div id="recentes" class="recentes"></div>
+      </div>`;
 
     const video = document.getElementById('cam');
     const overlay = document.getElementById('overlay');
@@ -64,10 +80,19 @@ const Corrigir = (() => {
 
     async function progresso() {
       const correcoes = (await DB.all('correcoes')).filter((c) => c.provaId === provaId);
-      document.getElementById('progresso').innerHTML =
-        `<strong>${correcoes.length}/${alunos.length}</strong> cartões corrigidos nesta prova.`;
+      const pct = alunos.length ? Math.round((correcoes.length / alunos.length) * 100) : 0;
+      document.getElementById('progresso').innerHTML = `
+        <strong>${correcoes.length}/${alunos.length}</strong> cartões corrigidos nesta prova
+        <div class="barra"><div style="width:${pct}%"></div></div>`;
     }
     progresso();
+
+    const recentes = [];
+    function desenharRecentes() {
+      document.getElementById('recentes').innerHTML = recentes.length
+        ? recentes.map((r) => `<span class="pill">✓ ${App.esc(r.nome.split(' ')[0])} · ${String(r.nota).replace('.', ',')}</span>`).join('')
+        : '';
+    }
 
     document.getElementById('ligar').onclick = async () => {
       try {
@@ -99,6 +124,12 @@ const Corrigir = (() => {
       c.closePath(); c.stroke();
     }
 
+    function setStatus(txt, achou) {
+      status.style.display = 'block';
+      status.textContent = txt;
+      status.className = 'banner-status ' + (achou ? 'achou' : 'procurando');
+    }
+
     const proc = document.createElement('canvas');
     function iniciarLoop() {
       const passo = () => {
@@ -120,11 +151,11 @@ const Corrigir = (() => {
               Math.hypot(p[0] - ultimos[i][0], p[1] - ultimos[i][1]) < video.videoWidth * 0.01);
             estavel = perto ? estavel + 1 : 0;
             ultimos = pontos;
-            status.textContent = estavel > 1 ? 'Parado! Lendo…' : 'Cartão encontrado — segure firme';
+            setStatus(estavel > 1 ? '✅ Cartão firme! Lendo…' : '✅ Cartão encontrado — segure firme', true);
             if (estavel >= 4) { capturar(); return; }
           } else {
             desenharOverlay(null); ultimos = null; estavel = 0;
-            status.textContent = 'Aponte para o cartão inteiro, com os 4 quadrados visíveis';
+            setStatus('Aponte para o cartão inteiro, com os 4 quadrados visíveis', false);
           }
         }
         loopId = setTimeout(passo, 180);
@@ -209,8 +240,12 @@ const Corrigir = (() => {
           flags: r.flags, criadaEm: new Date().toISOString(),
         });
         App.toast(`Nota de ${aluno.nome.split(' ')[0]} salva ✓`);
+        recentes.unshift({ nome: aluno.nome, nota: g.nota });
+        if (recentes.length > 8) recentes.pop();
         resultado.innerHTML = '';
         progresso();
+        desenharRecentes();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
       };
       document.getElementById('descartar').onclick = () => { resultado.innerHTML = ''; };
     }

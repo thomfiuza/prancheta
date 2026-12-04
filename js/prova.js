@@ -58,6 +58,7 @@ const Provas = (() => {
       <p><a href="#/provas">‹ Provas</a></p>
       <h1>Montar nova prova</h1>
       <div class="cartao">
+        <div class="passo" style="margin-top:0"><span class="n">1</span><span class="t">Dados da prova</span></div>
         <label>Título</label>
         <input type="text" id="p-titulo" placeholder="Ex.: Avaliação 1 — Perspectiva e Cotagem">
         <label>Turma</label>
@@ -66,7 +67,8 @@ const Provas = (() => {
         <input type="date" id="p-data">
       </div>
       <div class="cartao">
-        <h2 style="margin-top:0">Escolha os itens do Banco <span class="mini">(toque para incluir, na ordem)</span></h2>
+        <div class="passo" style="margin-top:0"><span class="n">2</span><span class="t">Escolher os itens do Banco</span></div>
+        <p class="mini" style="margin-top:0">Toque para incluir, na ordem desejada. Itens com gabarito viram questões do cartão-resposta; os demais ficam na Parte 2 (correção manual).</p>
         <div class="lista" id="picker">
           ${questoes.map((q) => `<div class="linha tocado" data-q="${q.id}" style="cursor:pointer">
             ${q.imagem ? `<img src="${q.imagem}" style="width:44px;height:44px;object-fit:cover;border-radius:8px">` : '<span>📄</span>'}
@@ -79,9 +81,10 @@ const Provas = (() => {
         </div>
       </div>
       <div class="cartao" id="resumo-sel" style="display:none">
-        <h2 style="margin-top:0">Itens escolhidos <span class="mini">(peso de cada um)</span></h2>
+        <div class="passo" style="margin-top:0"><span class="n">3</span><span class="t">Revisar, dar pesos e salvar</span></div>
+        <p class="mini" id="sel-count" style="margin-top:0"></p>
         <div id="sel-lista"></div>
-        <div class="botao-linha"><button id="salvar-prova">Salvar prova</button></div>
+        <div class="botao-linha"><button id="salvar-prova">Salvar prova ✓</button></div>
       </div>`;
 
     const picker = document.getElementById('picker');
@@ -97,6 +100,10 @@ const Provas = (() => {
 
     function atualizarResumo(questoes) {
       const box = document.getElementById('resumo-sel');
+      const nObj = selecao.filter((id) => { const q = questoes.find((x) => x.id === id); return q && q.correta; }).length;
+      document.getElementById('sel-count').textContent = selecao.length
+        ? `${selecao.length} item(ns): ${nObj} objetiva(s) no cartão · ${selecao.length - nObj} de correção manual`
+        : '';
       document.getElementById('sel-lista').innerHTML = selecao.map((id, i) => {
         const q = questoes.find((x) => x.id === id);
         return `<div class="linha">
@@ -145,6 +152,7 @@ const Provas = (() => {
     if (!prova) { location.hash = '#/provas'; return; }
     const t = turma.find((x) => x.id === prova.turmaId);
     const alunos = (await DB.all('alunos')).filter((a) => a.turmaId === prova.turmaId);
+    const corrigidas = (await DB.all('correcoes')).filter((c) => c.provaId === id).length;
     v.innerHTML = `
       <p><a href="#/provas">‹ Provas</a></p>
       <h1>${App.esc(prova.titulo)}</h1>
@@ -157,6 +165,28 @@ const Provas = (() => {
           <a class="botao secundario" href="#/corrigir/${prova.id}">📷 Corrigir com a câmera</a>
           <button class="perigo" id="del-prova">Excluir</button>
         </div>
+      </div>
+      <div class="cartao">
+        <h2 style="margin-top:0">Fluxo desta prova</h2>
+        <a class="checkline" href="#/imprimir/${prova.id}">
+          <span class="ck">1</span>
+          <span class="cx"><span class="t">Imprimir as folhas</span><br><span class="d">1 prova + ${alunos.length} cartões personalizados</span></span>
+          <span class="suave">›</span>
+        </a>
+        <div class="checkline">
+          <span class="ck">2</span>
+          <span class="cx"><span class="t">Aplicar em sala</span><br><span class="d">Em papel, como sempre — o app descansa</span></span>
+        </div>
+        <a class="checkline ${corrigidas ? 'feita' : ''}" href="#/corrigir/${prova.id}">
+          <span class="ck">${corrigidas >= alunos.length && alunos.length ? '✓' : 3}</span>
+          <span class="cx"><span class="t">Corrigir os cartões</span><br><span class="d">${corrigidas}/${alunos.length} lidos até agora</span></span>
+          <span class="suave">›</span>
+        </a>
+        <a class="checkline" href="#/diario">
+          <span class="ck">4</span>
+          <span class="cx"><span class="t">Conferir no Diário</span><br><span class="d">Notas por aluno e exportação da planilha</span></span>
+          <span class="suave">›</span>
+        </a>
       </div>
       <h2>Gabarito da parte objetiva</h2>
       <div class="tabela-env"><table>
@@ -238,20 +268,30 @@ const Provas = (() => {
       <p><a href="#/prova/${prova.id}">‹ Voltar à prova</a></p>
       <h1>Folhas prontas para imprimir</h1>
       <div class="okbox">✓ Geradas: <strong>1 prova</strong> + <strong>${alunos.length} cartões-resposta</strong> (um por aluno, já com nome e código).</div>
-      <div class="aviso">Na janela de impressão, escolha <strong>"Salvar como PDF"</strong> para guardar o arquivo, ou imprima direto. Verifique se a escala está em <strong>100%</strong> (sem "ajustar à página").</div>
+      <details class="ajuda-bloco">
+        <summary>✅ Antes de imprimir, confira</summary>
+        <ul style="margin:8px 0 2px">
+          <li>Escala em <strong>100%</strong> (nada de "ajustar à página")</li>
+          <li>Preto e branco está ótimo; sulfite comum serve</li>
+          <li>Os <strong>4 quadrados dos cantos</strong> do cartão precisam sair nítidos</li>
+        </ul>
+      </details>
       <div class="botao-linha">
         <button id="btn-print">🖨️ Imprimir / salvar PDF</button>
-        <button class="secundario" id="btn-preview">👁️ Pré-visualizar cartão</button>
+        <button class="secundario" id="btn-preview">👁️ Mostrar/esconder cartão</button>
       </div>
-      <div id="preview-card" style="margin-top:10px"></div>`;
+      <p class="mini">Assim fica o cartão do primeiro aluno da lista:</p>
+      <div id="preview-card" style="margin-top:6px;max-width:520px;border:1px solid var(--linha);border-radius:10px;overflow:hidden"></div>`;
+    const dadosCartao = (a) => ({
+      titulo: prova.titulo, escola: cfg.escola, professor: cfg.professor,
+      turmaNome: t ? t.nome : '', dataProva: dataBR, provaCode: prova.code,
+      alunoNome: a.nome, alunoCode: a.codigo, nQuestoes: prova.cardItens.length,
+    });
+    document.getElementById('preview-card').innerHTML = Card.svgCartao(dadosCartao(alunos[0]));
     document.getElementById('btn-print').onclick = () => window.print();
     document.getElementById('btn-preview').onclick = () => {
       const pv = document.getElementById('preview-card');
-      pv.innerHTML = pv.innerHTML ? '' : Card.svgCartao({
-        titulo: prova.titulo, escola: cfg.escola, professor: cfg.professor,
-        turmaNome: t ? t.nome : '', dataProva: dataBR, provaCode: prova.code,
-        alunoNome: alunos[0].nome, alunoCode: alunos[0].codigo, nQuestoes: prova.cardItens.length,
-      });
+      pv.innerHTML = pv.innerHTML ? '' : Card.svgCartao(dadosCartao(alunos[0]));
     };
   }
 

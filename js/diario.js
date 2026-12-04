@@ -1,4 +1,4 @@
-/* Prancheta — Diário: notas por turma, exportação CSV e backup completo */
+/* Prancheta — Diário: notas por turma, médias, exportação CSV e backup completo */
 'use strict';
 const Diario = (() => {
 
@@ -35,6 +35,8 @@ const Diario = (() => {
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
 
+  function fmtNota(n) { return String(Math.round(n * 10) / 10).replace('.', ','); }
+
   async function render(v) {
     const [turmas, alunos, provas, correcoes] = await Promise.all([
       DB.all('turmas'), DB.all('alunos'), DB.all('provas'), DB.all('correcoes'),
@@ -56,7 +58,7 @@ const Diario = (() => {
             <input type="file" id="imp-json" accept="application/json" style="display:none">
           </label>
         </div>
-        <p class="mini">O backup guarda TUDO (turmas, banco, provas e notas) num arquivo só. Guarde uma cópia no computador de tempos em tempos.</p>
+        <p class="mini">O backup guarda TUDO (turmas, banco, provas e notas) num arquivo só. Guarde uma cópia no computador de tempos em tempos — ele é sua garantia se trocar de aparelho.</p>
       </div>`}`;
 
     if (!turmas.length) return;
@@ -68,18 +70,44 @@ const Diario = (() => {
       const alunosT = alunos.filter((a) => a.turmaId === turmaId).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
       const provasT = provas.filter((p) => p.turmaId === turmaId).sort((a, b) => (a.data || '').localeCompare(b.data || ''));
       const box = document.getElementById('matriz');
-      if (!provasT.length) { box.innerHTML = '<p class="suave">Nenhuma prova aplicada nesta turma ainda.</p>'; return; }
+      if (!provasT.length) {
+        box.innerHTML = `<div class="vazio">Nenhuma prova aplicada nesta turma ainda.<br>Monte a primeira em <a href="#/provas"><strong>Provas</strong></a> 📝</div>`;
+        return;
+      }
+      const notaDe = (alunoId, provaId) => {
+        const c = correcoes.find((x) => x.provaId === provaId && x.alunoId === alunoId);
+        return c ? c.nota : null;
+      };
+      const media = (nums) => {
+        const vals = nums.filter((n) => n !== null && n !== undefined);
+        return vals.length ? vals.reduce((s, n) => s + n, 0) / vals.length : null;
+      };
+      const mediaAluno = (a) => media(provasT.map((p) => notaDe(a.id, p.id)));
+      const mediaProva = (p) => media(alunosT.map((a) => notaDe(a.id, p.id)));
+
       box.innerHTML = `<div class="tabela-env"><table>
-        <tr><th>Aluno</th>${provasT.map((p) => `<th>${App.esc(p.titulo.slice(0, 18))}</th>`).join('')}</tr>
-        ${alunosT.map((a) => `<tr>
+        <tr><th>Aluno</th>${provasT.map((p) => `<th>${App.esc(p.titulo.slice(0, 18))}</th>`).join('')}<th>Média</th></tr>
+        ${alunosT.map((a) => {
+          const m = mediaAluno(a);
+          return `<tr>
           <td>${App.esc(a.nome)}</td>
           ${provasT.map((p) => {
-            const c = correcoes.find((x) => x.provaId === p.id && x.alunoId === a.id);
-            return `<td style="text-align:center">${c ? `<strong>${String(c.nota).replace('.', ',')}</strong>` : '<span class="suave">—</span>'}</td>`;
+            const n = notaDe(a.id, p.id);
+            return `<td style="text-align:center">${n !== null ? `<strong>${fmtNota(n)}</strong>` : '<span class="suave">—</span>'}</td>`;
           }).join('')}
-        </tr>`).join('')}
+          <td style="text-align:center;background:#f6f2e8">${m !== null ? `<strong>${fmtNota(m)}</strong>` : '—'}</td>
+        </tr>`;
+        }).join('')}
+        <tr>
+          <td><strong>Média da turma</strong></td>
+          ${provasT.map((p) => {
+            const m = mediaProva(p);
+            return `<td style="text-align:center;background:#f6f2e8">${m !== null ? `<strong>${fmtNota(m)}</strong>` : '—'}</td>`;
+          }).join('')}
+          <td style="background:#f6f2e8"></td>
+        </tr>
       </table></div>
-      <p class="mini">${correcoes.filter((c) => provasT.some((p) => p.id === c.provaId)).length} correção(ões) registradas nesta turma.</p>`;
+      <p class="mini">${correcoes.filter((c) => provasT.some((p) => p.id === c.provaId)).length} correção(ões) registradas nesta turma · as médias consideram só os cartões já lidos.</p>`;
     }
 
     document.getElementById('exp-csv').onclick = async () => {
