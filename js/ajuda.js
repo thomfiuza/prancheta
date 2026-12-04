@@ -94,7 +94,12 @@ const Ajuda = (() => {
         </details>
         <details class="ajuda-bloco">
           <summary>Meus dados ficam aonde?</summary>
-          <p>Somente neste aparelho (nada vai para a internet). Faça backups regulares em <strong>Diário → Backup completo</strong>.</p>
+          <p>Tudo — turmas, alunos, banco de questões, fotos, provas, respostas e notas — fica <strong>dentro do navegador deste aparelho</strong>, num armazenamento interno que só este app enxerga. Nada é enviado para a internet: o site do GitHub só entrega o <em>programa</em>, nunca os seus dados.</p>
+          <p style="margin-bottom:0">Por isso o backup (Diário → Backup completo) é seu amigo: ele empacota TUDO num arquivo só, para guardar ou levar a outro aparelho.</p>
+        </details>
+        <details class="ajuda-bloco">
+          <summary>Meus dados ficam seguros se o app for atualizado?</summary>
+          <p style="margin-bottom:0">Sim. Atualizações trocam apenas o <em>programa</em>; as suas informações ficam intactas. O que apaga os dados é <strong>desinstalar o app</strong> ou <strong>limpar os dados do navegador</strong> — evite essas duas coisas sem um backup antes.</p>
         </details>
       </div>
 
