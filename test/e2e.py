@@ -317,8 +317,8 @@ def main():
 
             page.click("#nav a[data-rota='diario']")
             page.wait_for_selector("h1:has-text('Diário')")
-            assert page.locator("#nuvem-estado").count() == 0, "nuvem deveria ficar escondida sem firebase-config"
-            log("nuvem corretamente escondida (config ainda é o de exemplo)")
+            page.wait_for_selector("#nuvem-codigo", state="visible", timeout=5000)
+            log("cartão da nuvem visível com campo de código do espaço ✓")
 
             browser.close()
             if erros:
