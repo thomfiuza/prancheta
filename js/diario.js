@@ -113,10 +113,10 @@ const Diario = (() => {
     ]);
     v.innerHTML = `
       <h1>Diário</h1>
-      ${turmas.length === 0 ? '<div class="aviso">Crie uma turma primeiro, em <a href="#/turmas">Turmas</a>.</div>' : `
+      ${turmas.length === 0 ? '<div class="aviso">Nenhuma turma por aqui ainda — crie uma em <a href="#/turmas">Turmas</a>, ou <strong>traga os dados de outro aparelho</strong> com a sincronização aqui embaixo 👇</div>' : `
       <label>Turma</label>
       <select id="sel-turma">${turmas.map((t) => `<option value="${t.id}">${App.esc(t.nome)}</option>`).join('')}</select>
-      <div id="matriz"></div>
+      <div id="matriz"></div>`}
 
       ${typeof Nuvem !== 'undefined' && Nuvem.configurada() ? `
       <div class="cartao">
@@ -150,12 +150,13 @@ const Diario = (() => {
           </label>
         </div>
         <p class="mini">O backup completo é sua segurança contra perda do aparelho: guarda TUDO num arquivo só. <strong>Atenção:</strong> restaurar um backup <strong>substitui</strong> todos os dados atuais — para o dia a dia entre celular e PC, prefira a sincronização acima, que mescla sem apagar.</p>
-      </div>`}`;
+      </div>`;
 
-    if (!turmas.length) return;
     const sel = document.getElementById('sel-turma');
-    sel.onchange = () => desenharMatriz(sel.value);
-    desenharMatriz(sel.value);
+    if (sel) {
+      sel.onchange = () => desenharMatriz(sel.value);
+      desenharMatriz(sel.value);
+    }
 
     async function desenharMatriz(turmaId) {
       const alunosT = alunos.filter((a) => a.turmaId === turmaId).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
@@ -273,6 +274,7 @@ const Diario = (() => {
 
     /* --- exportações clássicas --- */
     document.getElementById('exp-csv').onclick = async () => {
+      if (!sel) return App.toast('Crie uma turma primeiro');
       const t = turmas.find((x) => x.id === sel.value);
       baixar(`notas-${(t ? t.nome : 'turma').replace(/\W+/g, '-').toLowerCase()}.csv`, await csv(sel.value), 'text/csv;charset=utf-8');
       App.toast('Planilha exportada ✓');

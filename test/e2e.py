@@ -40,6 +40,11 @@ def main():
             page.wait_for_selector("text=Primeiros passos")
             log("app abriu com banco limpo")
 
+            # aparelho zerado precisa conseguir se conectar à nuvem (destrava o 1º pareamento)
+            page.click("#nav a[data-rota='diario']")
+            page.wait_for_selector("#nuvem-codigo", state="visible", timeout=5000)
+            log("aparelho zerado já mostra o cartão da nuvem ✓")
+
             # 1. turma + alunos pela interface
             page.click("#nav a[data-rota='turmas']")
             page.fill("#nova-turma", "2º Edificações B")

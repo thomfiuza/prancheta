@@ -1,5 +1,5 @@
 /* Prancheta — service worker (offline total) */
-const CACHE = 'prancheta-v4';
+const CACHE = 'prancheta-v5';
 const ARQUIVOS = [
   './',
   './index.html',
