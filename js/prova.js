@@ -1,15 +1,26 @@
 /* Prancheta — provas: montar a partir do Banco, imprimir (PDF via impressora) e gabarito */
 'use strict';
 const Grading = (() => {
-  function nota(prova, respostas) {
-    let somaPesos = 0, somaAcertos = 0, acertos = 0;
+  /* Nota 0–10: objetivas (certo/errado por peso) + práticas (nota 0–10 dada
+     pela professora, peso a peso). Prática em branco fica de fora da conta
+     e é devolvida em "pendentes" — a nota final espera por ela. */
+  function nota(prova, respostas, praticasNotas) {
+    let somaPesos = 0, somaPontos = 0, acertos = 0;
     prova.cardItens.forEach((item, i) => {
       const peso = item.peso || 1;
       somaPesos += peso;
-      if (respostas[i] && respostas[i] === item.correta) { somaAcertos += peso; acertos++; }
+      if (respostas[i] && respostas[i] === item.correta) { somaPontos += peso; acertos++; }
     });
-    const nota = somaPesos ? Math.round((somaAcertos / somaPesos) * 100) / 10 : 0;
-    return { acertos, total: prova.cardItens.length, nota: Math.min(10, nota) };
+    let pendentes = 0;
+    (prova.praticas || []).forEach((item) => {
+      const n = praticasNotas ? praticasNotas[item.questaoId] : null;
+      if (n === null || n === undefined || n === '') { pendentes++; return; }
+      const peso = item.peso || 1;
+      somaPesos += peso;
+      somaPontos += peso * Math.max(0, Math.min(10, Number(n))) / 10;
+    });
+    const valor = somaPesos ? Math.round((somaPontos / somaPesos) * 100) / 10 : 0;
+    return { acertos, total: prova.cardItens.length, nota: Math.min(10, valor), pendentes };
   }
   return { nota };
 })();
@@ -195,8 +206,8 @@ const Provas = (() => {
       </table></div>
       ${prova.praticas.length ? `<div class="aviso">Itens de correção manual: ${prova.praticas.map((p) => {
         const q = questoes.find((x) => x.id === p.questaoId);
-        return App.esc((q && q.enunciado || '(foto)').slice(0, 40));
-      }).join(' · ')}</div>` : ''}`;
+        return App.esc((q && q.enunciado || '(foto)').slice(0, 40)) + (q && q.gabaritoImagem ? ' 🗝️' : '');
+      }).join(' · ')}<br><span class="mini">🗝️ = com resolução anexada — ela aparece na tela na hora de corrigir, para comparar com o desenho do aluno.</span></div>` : ''}`;
     document.getElementById('btn-imprimir').onclick = () => { location.hash = '#/imprimir/' + prova.id; };
     document.getElementById('del-prova').onclick = async () => {
       if (!confirm('Excluir esta prova? As correções já feitas serão mantidas no Diário.')) return;

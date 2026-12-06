@@ -212,6 +212,11 @@ def main():
             pg.insert_text((72, 120), "Questao importada de PDF - perspectiva isometrica", fontsize=16)
             doc.save("/tmp/teste-prova.pdf")
             doc.close()
+            gab = pymupdf.open()
+            pgg = gab.new_page()
+            pgg.insert_text((72, 120), "GABARITO: vista isometrica resolvida", fontsize=16)
+            gab.save("/tmp/teste-gabarito.pdf")
+            gab.close()
             import docx
             d = docx.Document()
             d.add_paragraph("Questao importada de Word sobre escala 1:50")
@@ -222,6 +227,17 @@ def main():
             antes = len(page.evaluate("DB.all('questoes')"))
             page.set_input_files("#imp-arq", "/tmp/teste-prova.pdf")
             page.wait_for_selector("text=página 1 de 1", timeout=10000)
+            # oferta de gabarito aparece e pareia página a página
+            page.wait_for_selector("#imp-gabarito", state="attached", timeout=5000)
+            page.set_input_files("#imp-gabarito", "/tmp/teste-gabarito.pdf")
+            page.wait_for_selector("text=Gabarito anexado", timeout=10000)
+            gab_item = page.evaluate("""(async () =>
+              (await DB.all('questoes')).find(q => (q.enunciado||'').includes('página 1 de 1'))
+            )()""")
+            assert gab_item and str(gab_item.get("gabaritoImagem") or "").startswith("data:image/jpeg"), \
+                "gabarito não foi pareado ao item do PDF"
+            log("gabarito da prova importado e pareado página a página ✓")
+
             page.set_input_files("#imp-arq", "/tmp/teste-questoes.docx")
             page.wait_for_selector("text=Questao importada de Word sobre escala", timeout=10000)
             itens = page.evaluate("DB.all('questoes')")
@@ -231,6 +247,73 @@ def main():
             assert pdf_item and pdf_item[0]["imagem"].startswith("data:image/jpeg"), "PDF não virou imagem"
             assert word_item, "texto do Word não virou item"
             log("PDF virou item com imagem de página; Word virou item de texto ✓")
+
+            # 10. correção assistida da parte prática (desenho): objetiva 1 ponto certa + prática nota 8 → 9,0
+            log("testando correção assistida da parte prática…")
+            # turma nova (a anterior foi apagada no teste de lápides)
+            page.click("#nav a[data-rota='turmas']")
+            page.fill("#nova-turma", "3º Edificações A")
+            page.click("#add-turma")
+            page.wait_for_selector("text=Turma criada", timeout=3000)
+            page.click("text=3º Edificações A")
+            page.fill("#cola-nomes", "1. Ana Beatriz Silva\n2. Bruno Costa")
+            page.click("#importar")
+            page.wait_for_selector("text=2 aluno(s)")
+            page.click("#nav a[data-rota='provas']")
+            page.click("#nova")
+            page.fill("#p-titulo", "Avaliação 2 — Com desenho")
+            page.fill("#p-data", "2026-10-22")
+            page.locator("#picker .linha", has_text="Questão de teste número 1").click()
+            page.locator("#picker .linha", has_text="página 1 de 1").click()
+            page.click("#salvar-prova")
+            page.wait_for_selector("text=Gabarito da parte objetiva")
+            prova2 = page.evaluate("(async () => (await DB.all('provas')).find(p => p.titulo.includes('Com desenho')))()")
+            assert len(prova2["cardItens"]) == 1 and len(prova2["praticas"]) == 1, prova2
+
+            cartao_png = page.evaluate("""async ([provaId]) => {
+              const prova = await DB.get('provas', provaId);
+              const aluno = (await DB.all('alunos')).filter(a => a.turmaId === prova.turmaId)
+                .sort((a, b) => a.codigo - b.codigo)[0];
+              const svg = Card.svgCartao({
+                titulo: prova.titulo, escola: '', professor: '', turmaNome: '', dataProva: '',
+                provaCode: prova.code, alunoNome: aluno.nome, alunoCode: aluno.codigo,
+                nQuestoes: prova.cardItens.length,
+              });
+              const img = new Image();
+              img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+              await img.decode();
+              const cv = document.createElement('canvas');
+              cv.width = 1050; cv.height = 1454;
+              const c = cv.getContext('2d');
+              c.fillStyle = '#ffffff'; c.fillRect(0, 0, cv.width, cv.height);
+              c.drawImage(img, 50, 40, 1000, 1414);
+              const k = 'ABCDE'.indexOf(prova.cardItens[0].correta);
+              const pos = Card.respostaPos(0, prova.cardItens.length).bolhas[k];
+              c.fillStyle = '#000';
+              c.beginPath(); c.arc(pos[0] + 50, pos[1] + 40, 12, 0, 7); c.fill();
+              return cv.toDataURL('image/png');
+            }""", [prova2["id"]])
+            import base64
+            with open("/tmp/cartao2.png", "wb") as fp:
+                fp.write(base64.b64decode(cartao_png.split(",", 1)[1]))
+
+            page.goto(BASE + "/#/corrigir/" + prova2["id"])
+            page.wait_for_selector("#foto-cartao", state="attached")
+            page.set_input_files("#foto-cartao", "/tmp/cartao2.png")
+            page.wait_for_selector("#salvar-corr", timeout=10000)
+            assert "Ana Beatriz Silva" in page.inner_text(".resultado-correcao")
+            assert page.locator("#nota-prat-0").count() == 1, "campo de nota da prática não apareceu"
+            page.fill("#nota-prat-0", "8")
+            page.wait_for_selector("text=Nota: 9.0", timeout=5000)
+            page.click("#salvar-corr")
+            page.wait_for_selector("#salvar-corr", state="detached", timeout=8000)
+            corr2 = page.evaluate("""async ([pid]) =>
+              (await DB.all('correcoes')).find(c => c.provaId === pid)
+            """, [prova2["id"]])
+            assert corr2["nota"] == 9.0, f"nota combinada errada: {corr2['nota']}"
+            prat = list(corr2.get("praticas", {}).values())
+            assert prat == [8], f"nota da prática não registrada: {corr2.get('praticas')}"
+            log("prática avaliada com gabarito na tela: nota final 9,0 (objetiva certa + desenho 8) ✓")
 
             page.click("#nav a[data-rota='diario']")
             page.wait_for_selector("h1:has-text('Diário')")

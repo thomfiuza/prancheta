@@ -44,6 +44,10 @@ const Corrigir = (() => {
     if (!prova) { location.hash = '#/corrigir'; return; }
     const turma = await DB.get('turmas', prova.turmaId);
     const alunos = (await DB.all('alunos')).filter((a) => a.turmaId === prova.turmaId);
+    const questoes = await DB.all('questoes');
+    const praticas = (prova.praticas || []).map((it) => ({
+      ...it, questao: questoes.find((x) => x.id === it.questaoId) || null,
+    }));
 
     v.innerHTML = `
       <p><a href="#/corrigir">‹ Correções</a></p>
@@ -221,26 +225,86 @@ const Corrigir = (() => {
       resultado.innerHTML = `
         <div class="cartao resultado-correcao" style="border:2.5px solid var(--verde)">
           <h2 style="margin-top:0">${App.esc(aluno.nome)} <span class="etiqueta">#${String(aluno.codigo).padStart(3, '0')}</span></h2>
-          <p style="font-size:1.35rem;margin:4px 0"><strong>Nota: ${g.nota.toFixed(1)}</strong> <span class="suave">(${g.acertos}/${g.total} acertos)</span></p>
+          <p style="font-size:1.35rem;margin:4px 0" id="nota-final"><strong>Nota: ${g.nota.toFixed(1)}</strong> <span class="suave">(${g.acertos}/${g.total} acertos)</span></p>
           ${r.flags.length ? `<div class="aviso">⚠️ ${r.flags.map(App.esc).join('<br>⚠️ ')}</div>` : ''}
           <details><summary>Ver leitura questão a questão</summary>
             <div class="tabela-env"><table><tr><th>Q</th><th>Marcada</th><th>Gabarito</th><th></th></tr>${linhas}</table></div>
           </details>
+          ${praticas.length ? `
+          <h3 style="margin:14px 0 4px">✏️ Parte prática — correção assistida</h3>
+          <p class="mini" style="margin-top:0">Compare a prancha/folha do aluno com a resolução e dê a nota de cada item (0 a 10). <strong>Quem decide é você.</strong> Em branco = avaliar depois (fica fora da nota por enquanto).</p>
+          ${praticas.map((it, k) => `
+            <div style="border:1px solid var(--linha);border-radius:10px;padding:10px;margin:8px 0">
+              <div style="font-weight:600">P${k + 1} · ${App.esc(((it.questao && it.questao.enunciado) || '(item em foto)').slice(0, 90))}
+                <span class="etiqueta ambar">peso ${it.peso || 1}</span></div>
+              ${it.questao && it.questao.gabaritoImagem ? `
+                <details class="ajuda-bloco" style="margin:6px 0"><summary>🗝️ Ver resolução/gabarito</summary>
+                  <img src="${it.questao.gabaritoImagem}" style="max-width:100%;border-radius:8px;margin-top:6px">
+                </details>` : '<p class="mini suave" style="margin:4px 0">(sem resolução anexada — dá para anexar no Banco)</p>'}
+              ${it.questao && it.questao.imagem ? `
+                <details class="ajuda-bloco" style="margin:6px 0"><summary>📄 Ver tarefa/enunciado</summary>
+                  <img src="${it.questao.imagem}" style="max-width:100%;border-radius:8px;margin-top:6px">
+                </details>` : ''}
+              <div class="botao-linha" style="align-items:center">
+                <input type="number" id="nota-prat-${k}" min="0" max="10" step="0.5" placeholder="Nota 0–10" style="width:120px;margin:0">
+                <label class="botao secundario" style="cursor:pointer;margin:0">📷 Foto da resposta
+                  <input type="file" id="foto-prat-${k}" accept="image/*" style="display:none">
+                </label>
+                <span id="foto-prat-ok-${k}" class="mini suave"></span>
+              </div>
+            </div>`).join('')}` : ''}
           <div class="botao-linha">
             <button class="verde" id="salvar-corr">Salvar e próximo cartão</button>
             <button class="secundario" id="descartar">Descartar leitura</button>
           </div>
         </div>`;
+
+      /* fotos das respostas práticas (evidência, opcional) e nota ao vivo */
+      const fotosPrat = {};
+      function coletarNotas() {
+        const notas = {};
+        praticas.forEach((it, k) => {
+          const el = document.getElementById('nota-prat-' + k);
+          if (el && el.value !== '') notas[it.questaoId] = Math.max(0, Math.min(10, Number(el.value)));
+        });
+        return notas;
+      }
+      function atualizarNotaFinal() {
+        const g2 = Grading.nota(prova, r.respostas, coletarNotas());
+        const el = document.getElementById('nota-final');
+        if (el) el.innerHTML = `<strong>Nota: ${g2.nota.toFixed(1)}</strong> <span class="suave">(${g.acertos}/${g.total} acertos na objetiva${g2.pendentes ? ` · ${g2.pendentes} prática(s) pendente(s)` : ''})</span>`;
+      }
+      praticas.forEach((it, k) => {
+        const notaEl = document.getElementById('nota-prat-' + k);
+        if (notaEl) notaEl.oninput = atualizarNotaFinal;
+        const fotoEl = document.getElementById('foto-prat-' + k);
+        if (fotoEl) fotoEl.onchange = (e) => {
+          const f = e.target.files[0];
+          if (!f) return;
+          const rd = new FileReader();
+          rd.onload = async () => {
+            fotosPrat[it.questaoId] = await Banco.comprimirImagem(rd.result, 1000, 0.72);
+            document.getElementById('foto-prat-ok-' + k).textContent = '✓ foto anexada';
+          };
+          rd.readAsDataURL(f);
+        };
+      });
+
       document.getElementById('salvar-corr').onclick = async () => {
+        const notasPrat = coletarNotas();
+        const g2 = Grading.nota(prova, r.respostas, notasPrat);
+        const flags = r.flags.slice();
+        if (g2.pendentes) flags.push(`${g2.pendentes} prática(s) sem nota (avaliar depois)`);
         const antigas = (await DB.all('correcoes')).filter((c) => c.provaId === provaId && c.alunoId === aluno.id);
         for (const c of antigas) await DB.del('correcoes', c.id);
         await DB.put('correcoes', {
           id: uid(), provaId, alunoId: aluno.id, codigoAluno: aluno.codigo,
-          respostas: r.respostas, nota: g.nota, acertos: g.acertos, total: g.total,
-          flags: r.flags, criadaEm: new Date().toISOString(),
+          respostas: r.respostas, nota: g2.nota, acertos: g.acertos, total: g.total,
+          praticas: notasPrat, fotosPraticas: fotosPrat,
+          flags, criadaEm: new Date().toISOString(),
         });
         App.toast(`Nota de ${aluno.nome.split(' ')[0]} salva ✓`);
-        recentes.unshift({ nome: aluno.nome, nota: g.nota });
+        recentes.unshift({ nome: aluno.nome, nota: g2.nota });
         if (recentes.length > 8) recentes.pop();
         resultado.innerHTML = '';
         progresso();

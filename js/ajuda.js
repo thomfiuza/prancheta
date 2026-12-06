@@ -99,6 +99,11 @@ const Ajuda = (() => {
           <p style="margin-bottom:0">No <strong>Banco</strong>, toque em <strong>📄 Importar PDF/Word</strong>: cada página do PDF vira um item (foto nítida da página); do Word (.docx), o texto e as imagens viram itens. Depois é só escolher esses itens ao montar a prova. Word antigo (.doc)? Abra no Word, "Salvar como" → .docx.</p>
         </details>
         <details class="ajuda-bloco">
+          <summary>E as questões práticas (desenhos)?</summary>
+          <p>Itens de desenho/prancha entram na prova como <strong>Parte 2 — correção manual</strong>. Na hora de corrigir, logo após a leitura do cartão, o app mostra a <strong>correção assistida</strong>: a resolução/gabarito de cada item na tela (se você anexou no Banco ou ao importar a prova), espaço para <strong>fotografar a resposta do aluno</strong> e a nota de cada item, de 0 a 10.</p>
+          <p style="margin-bottom:0">A nota final combina objetivas e práticas conforme os <strong>pesos</strong> definidos na prova. Item prático em branco fica como "avaliar depois" e não entra na conta. A palavra final é sempre sua — o app só apresenta e registra.</p>
+        </details>
+        <details class="ajuda-bloco">
           <summary>Meus dados ficam aonde?</summary>
           <p>Tudo — turmas, alunos, banco de questões, fotos, provas, respostas e notas — fica <strong>dentro do navegador deste aparelho</strong>, num armazenamento interno que só este app enxerga.${typeof Nuvem !== 'undefined' && Nuvem.configurada() ? ' Se a <strong>nuvem</strong> estiver conectada, uma cópia sincronizada fica também no espaço da sua família (Firebase/Google), acessível apenas a quem tem o código.' : ' Nada é enviado para a internet: o site do GitHub só entrega o <em>programa</em>, nunca os seus dados.'}</p>
           <p style="margin-bottom:0">Por isso o backup (Diário → Backup completo) é seu amigo: ele empacota TUDO num arquivo só, para guardar ou levar a outro aparelho.</p>

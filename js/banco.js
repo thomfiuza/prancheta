@@ -2,42 +2,83 @@
 'use strict';
 const Banco = (() => {
   let fotoData = null; // imagem temporária do formulário
+  let gabaritoData = null; // imagem temporária da resolução (opcional)
   let busca = '';
 
-  /* reduz imagem para no máx. 1400px (JPEG) — leve para guardar e sincronizar */
-  function comprimirImagem(src) {
+  /* reduz imagem (padrão: máx. 1400px, JPEG 0.82) — leve para guardar e sincronizar */
+  function comprimirImagem(src, max, qualidade) {
+    const limite = max || 1400, qual = qualidade || 0.82;
     return new Promise((res, rej) => {
       const img = new Image();
       img.onload = () => {
-        const max = 1400, escala = Math.min(1, max / Math.max(img.width, img.height));
+        const escala = Math.min(1, limite / Math.max(img.width, img.height));
         const cv = document.createElement('canvas');
         cv.width = Math.round(img.width * escala); cv.height = Math.round(img.height * escala);
         cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
-        res(cv.toDataURL('image/jpeg', 0.82));
+        res(cv.toDataURL('image/jpeg', qual));
       };
       img.onerror = () => rej(new Error('imagem ilegível'));
       img.src = src;
     });
   }
 
-  /* PDF: cada página vira um item do banco (foto da página) */
+  /* PDF: cada página vira um item do banco (foto da página). Retorna os ids criados. */
   async function importarPdf(arq, nome) {
     if (typeof pdfjsLib === 'undefined') throw new Error('leitor de PDF ainda carregando — tente de novo em alguns segundos');
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'js/vendor/pdf.worker.min.js';
     const pdf = await pdfjsLib.getDocument({ data: await arq.arrayBuffer() }).promise;
+    const ids = [];
     for (let p = 1; p <= pdf.numPages; p++) {
       const pagina = await pdf.getPage(p);
       const vp = pagina.getViewport({ scale: 2 });
       const cv = document.createElement('canvas');
       cv.width = vp.width; cv.height = vp.height;
       await pagina.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+      const novoId = uid();
       await DB.put('questoes', {
-        id: uid(), tipo: 'foto', tema: nome.slice(0, 40), dificuldade: 'média',
+        id: novoId, tipo: 'foto', tema: nome.slice(0, 40), dificuldade: 'média',
         enunciado: `${nome} — página ${p} de ${pdf.numPages}`, alternativas: [], correta: '',
-        imagem: cv.toDataURL('image/jpeg', 0.82), criadaEm: new Date().toISOString(),
+        imagem: cv.toDataURL('image/jpeg', 0.82), gabaritoImagem: null,
+        criadaEm: new Date().toISOString(),
       });
+      ids.push(novoId);
     }
-    return pdf.numPages;
+    return ids;
+  }
+
+  /* Gabarito/resolução (PDF ou foto): pareia página a página com os itens recém-importados */
+  async function importarGabarito(arq, itemIds) {
+    const paginas = [];
+    if (/\.pdf$/i.test(arq.name)) {
+      if (typeof pdfjsLib === 'undefined') throw new Error('leitor de PDF ainda carregando — tente de novo');
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'js/vendor/pdf.worker.min.js';
+      const pdf = await pdfjsLib.getDocument({ data: await arq.arrayBuffer() }).promise;
+      for (let p = 1; p <= pdf.numPages; p++) {
+        const pagina = await pdf.getPage(p);
+        const vp = pagina.getViewport({ scale: 2 });
+        const cv = document.createElement('canvas');
+        cv.width = vp.width; cv.height = vp.height;
+        await pagina.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+        paginas.push(cv.toDataURL('image/jpeg', 0.82));
+      }
+    } else {
+      const dataURL = await new Promise((res, rej) => {
+        const rd = new FileReader();
+        rd.onload = () => res(rd.result);
+        rd.onerror = rej;
+        rd.readAsDataURL(arq);
+      });
+      paginas.push(await comprimirImagem(dataURL));
+    }
+    let n = 0;
+    for (let i = 0; i < Math.min(paginas.length, itemIds.length); i++) {
+      const item = await DB.get('questoes', itemIds[i]);
+      if (!item) continue;
+      item.gabaritoImagem = paginas[i];
+      await DB.put('questoes', item);
+      n++;
+    }
+    return n;
   }
 
   /* Word (.docx): o texto vira um item e cada imagem embutida vira um item */
@@ -70,11 +111,12 @@ const Banco = (() => {
     return n;
   }
 
-  async function render(v, filtroTema, formAberto) {
+  async function render(v, filtroTema, formAberto, ofertaGabarito) {
     const questoes = (await DB.all('questoes')).sort((a, b) => b.criadaEm.localeCompare(a.criadaEm));
     const temas = [...new Set(questoes.map((q) => q.tema).filter(Boolean))];
     const aberto = formAberto !== undefined ? formAberto : questoes.length === 0;
     fotoData = null;
+    gabaritoData = null;
 
     v.innerHTML = `
       <h1>Banco de questões <span class="mini">(${questoes.length} ${questoes.length === 1 ? 'item' : 'itens'})</span></h1>
@@ -86,6 +128,17 @@ const Banco = (() => {
         </label>
       </div>
       <p class="mini" style="margin-top:0">Tem prova pronta em <strong>PDF</strong> ou <strong>Word (.docx)</strong>? Importe aqui: cada página vira um item do Banco, pronto para entrar nas próximas provas.</p>
+      ${ofertaGabarito && ofertaGabarito.length ? `
+      <div class="cartao" style="border:2.5px solid var(--azul)">
+        <h2 style="margin-top:0">📎 Tem a prova resolvida (gabarito)?</h2>
+        <p class="mini" style="margin-top:0">Você importou <strong>${ofertaGabarito.length} página(s)</strong>. Se tiver a <strong>versão resolvida</strong> (PDF ou foto), importe agora: o app pareia página a página e <strong>mostra o gabarito na tela na hora de corrigir</strong> os desenhos dos alunos.</p>
+        <div class="botao-linha">
+          <label class="botao" style="cursor:pointer">📎 Importar gabarito agora
+            <input type="file" id="imp-gabarito" accept=".pdf,image/*" style="display:none">
+          </label>
+          <button class="secundario" id="pular-gabarito">Agora não</button>
+        </div>
+      </div>` : ''}
       <div class="cartao" id="form-q" style="${aberto ? '' : 'display:none'}">
         <div class="passo"><span class="n">1</span><span class="t">Que tipo de item é?</span></div>
         <div class="chips" id="tipo-chips">
@@ -96,6 +149,9 @@ const Banco = (() => {
           <label>Foto da folha</label>
           <input type="file" id="foto-input" accept="image/*" capture="environment" style="margin-bottom:10px">
           <div id="foto-prev"></div>
+          <label>Foto da resolução/gabarito <span class="suave">(opcional — aparece na hora de corrigir)</span></label>
+          <input type="file" id="gabarito-input" accept="image/*" capture="environment" style="margin-bottom:10px">
+          <div id="gabarito-prev"></div>
           <p class="dica">Fotografe bem de frente, com boa luz. O app ajusta o tamanho sozinho.</p>
         </div>
         <div class="passo"><span class="n">2</span><span class="t">Conteúdo</span></div>
@@ -153,6 +209,7 @@ const Banco = (() => {
               ${q.tema ? `<span class="etiqueta verde">${App.esc(q.tema)}</span>` : ''}
               ${q.dificuldade ? `<span class="etiqueta ambar">${q.dificuldade}</span>` : ''}
               ${q.correta ? `gabarito: ${q.correta}` : 'correção manual'}
+              ${q.gabaritoImagem ? '<span class="etiqueta">🗝️ com resolução</span>' : ''}
             </div>
           </div>
           <button class="perigo" data-del="${q.id}" style="padding:7px 12px" title="Remover">✕</button>
@@ -219,8 +276,8 @@ const Banco = (() => {
       const nome = f.name.replace(/\.[^.]+$/, '');
       App.toast('Importando arquivo…');
       try {
-        let n;
-        if (/\.pdf$/i.test(f.name)) n = await importarPdf(f, nome);
+        let n, idsPdf = null;
+        if (/\.pdf$/i.test(f.name)) { idsPdf = await importarPdf(f, nome); n = idsPdf.length; }
         else if (/\.docx$/i.test(f.name)) n = await importarDocx(f, nome);
         else if (/\.doc$/i.test(f.name)) {
           alert('Este é um Word antigo (.doc). Abra no Word, use "Salvar como" → .docx e importe de novo.');
@@ -231,11 +288,41 @@ const Banco = (() => {
         }
         App.toast(`✓ ${n} item(ns) importados para o Banco`);
         busca = '';
-        render(v, nome.slice(0, 40), false);
+        render(v, nome.slice(0, 40), false, idsPdf);
       } catch (err) {
         console.error(err);
         alert('Não consegui ler este arquivo: ' + ((err && err.message) || err));
       }
+    };
+
+    /* oferta de gabarito (aparece logo após importar um PDF de prova) */
+    const pg = document.getElementById('pular-gabarito');
+    if (pg) pg.onclick = () => render(v, filtroTema, false);
+    const ig = document.getElementById('imp-gabarito');
+    if (ig) ig.onchange = async (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      App.toast('Importando gabarito…');
+      try {
+        const n = await importarGabarito(f, ofertaGabarito);
+        App.toast(`✓ Gabarito anexado a ${n} item(ns)`);
+      } catch (err) {
+        console.error(err);
+        alert('Não consegui ler o gabarito: ' + ((err && err.message) || err));
+      }
+      render(v, filtroTema, false);
+    };
+
+    document.getElementById('gabarito-input').onchange = async (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      const rd = new FileReader();
+      rd.onload = async () => {
+        gabaritoData = await comprimirImagem(rd.result);
+        document.getElementById('gabarito-prev').innerHTML =
+          `<img src="${gabaritoData}" style="max-width:100%;border-radius:10px;border:1px solid var(--linha)">`;
+      };
+      rd.readAsDataURL(f);
     };
 
     document.getElementById('salvar-q').onclick = async () => {
@@ -250,6 +337,7 @@ const Banco = (() => {
         id: uid(), tipo, tema, dificuldade, enunciado: enun, alternativas,
         correta: tipo === 'objetiva' ? correta : '',
         imagem: tipo === 'foto' ? fotoData : null,
+        gabaritoImagem: tipo === 'foto' ? gabaritoData : null,
         criadaEm: new Date().toISOString(),
       });
       App.toast('Guardado no Banco ✓');
@@ -263,5 +351,5 @@ const Banco = (() => {
     });
   }
 
-  return { render };
+  return { render, comprimirImagem };
 })();
