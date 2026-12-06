@@ -1,5 +1,5 @@
 /* Prancheta — service worker (offline total) */
-const CACHE = 'prancheta-v5';
+const CACHE = 'prancheta-v6';
 const ARQUIVOS = [
   './',
   './index.html',
@@ -9,6 +9,7 @@ const ARQUIVOS = [
   './js/db.js',
   './js/cardlayout.js',
   './js/vision.js',
+  './js/folha.js',
   './js/app.js',
   './js/turmas.js',
   './js/banco.js',

@@ -325,6 +325,43 @@ def main():
             page.wait_for_selector("#nuvem-codigo", state="visible", timeout=5000)
             log("cartão da nuvem visível com campo de código do espaço ✓")
 
+            # 11. a Tesoura: foto de folha → separa questões e remove o carimbo
+            log("testando a Tesoura (separação de folha fotografada)…")
+            from PIL import Image, ImageDraw
+            folha = Image.new('L', (800, 1100), 250)
+            dd = ImageDraw.Draw(folha)
+            dd.rectangle([30, 30, 770, 1065], outline=10, width=5)          # moldura
+            dd.line([30, 500, 770, 500], fill=10, width=5)                  # divisória
+            for bx, by in ((150, 150), (450, 250), (250, 700), (500, 800)): # "desenhos"
+                dd.line([bx, by, bx + 180, by + 90], fill=30, width=3)
+                dd.line([bx + 180, by + 90, bx + 60, by + 160], fill=30, width=3)
+            for yy in (935, 975, 1015):                                     # carimbo (grade)
+                dd.line([30, yy, 770, yy], fill=10, width=4)
+            for xx in (200, 400, 600):
+                dd.line([xx, 935, xx, 1015], fill=10, width=4)
+            mesa = Image.new('L', (1000, 1380), 120)                        # mesa escura
+            mesa.paste(folha.rotate(2.5, resample=Image.BILINEAR, expand=False, fillcolor=250), (100, 130))
+            mesa.save("/tmp/folha-teste.png")
+
+            antes_t = len(page.evaluate("DB.all('questoes')"))
+            page.click("#nav a[data-rota='banco']")
+            page.wait_for_selector("#imp-arq", state="attached")
+            page.set_input_files("#imp-arq", "/tmp/folha-teste.png")
+            page.wait_for_selector("#cort-ok", timeout=15000)
+            assert "2 questão" in page.inner_text("#cort-ok"), page.inner_text("#cort-ok")
+            assert "carimbo" in page.inner_text(".cartao")
+            page.click("#cort-ok")
+            page.wait_for_selector("text=guardadas, sem o carimbo", timeout=15000)
+            itens_t = page.evaluate("DB.all('questoes')")
+            assert len(itens_t) == antes_t + 2, f"esperava +2 itens, veio {len(itens_t) - antes_t}"
+            dims = page.evaluate("""async () => {
+              const qs = (await DB.all('questoes')).filter(q => (q.enunciado||'').startsWith('Questão '));
+              const medir = (src) => new Promise((res) => { const i = new Image(); i.onload = () => res(i.height); i.src = src; });
+              return Promise.all(qs.slice(-2).map(q => medir(q.imagem)));
+            }""")
+            assert all(h < 500 for h in dims), f"carimbo parece não ter saído: alturas {dims}"
+            log("folha separada em 2 questões e carimbo removido ✓")
+
             browser.close()
             if erros:
                 print("\nERROS DE CONSOLE/PÁGINA:")

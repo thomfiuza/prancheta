@@ -4,6 +4,132 @@ const Banco = (() => {
   let fotoData = null; // imagem temporária do formulário
   let gabaritoData = null; // imagem temporária da resolução (opcional)
   let busca = '';
+  let cortador = null; // estado da Tesoura (separação de folha em questões)
+
+  /* ---------- a Tesoura: foto de folha → questões separadas, sem carimbo ---------- */
+  async function abrirCortador(v, arquivo) {
+    App.toast('Analisando a folha…');
+    const img = await Folha.carregar(arquivo);
+    const an = Folha.analisar(img);
+    const prop = Folha.propor(an, 1);
+    cortador = {
+      img, angulo: an.angulo, analise: an,
+      cortes: prop.cortes.slice(),
+      carimbo: prop.carimbo, manterCarimbo: false,
+      inicio: prop.faixas[0].de, fim: prop.faixas[prop.faixas.length - 1].ate,
+    };
+    desenharCortador(v);
+  }
+
+  function faixasCortador() {
+    return Folha.faixasDe(cortador.cortes, cortador.manterCarimbo ? null : cortador.carimbo, cortador.inicio, cortador.fim);
+  }
+
+  function pintarCortador() {
+    const c = cortador;
+    const cvv = document.getElementById('cort-cv');
+    if (!cvv) return;
+    const Wp = 560, Hp = Math.round((c.img.naturalHeight || c.img.height) * Wp / (c.img.naturalWidth || c.img.width));
+    cvv.width = Wp; cvv.height = Hp;
+    const x = cvv.getContext('2d');
+    x.fillStyle = '#fff'; x.fillRect(0, 0, Wp, Hp);
+    x.translate(Wp / 2, Hp / 2);
+    x.rotate(c.angulo * Math.PI / 180);
+    x.translate(-Wp / 2, -Hp / 2);
+    x.drawImage(c.img, 0, 0, Wp, Hp);
+    x.setTransform(1, 0, 0, 1, 0, 0);
+    if (c.carimbo && !c.manterCarimbo) {
+      x.fillStyle = 'rgba(220,38,38,0.16)';
+      x.fillRect(0, c.carimbo.de * Hp, Wp, (c.carimbo.ate - c.carimbo.de) * Hp);
+      x.fillStyle = '#b91c1c';
+      x.font = 'bold 15px sans-serif';
+      x.fillText('✕ carimbo removido (toque p/ manter)', 12, (c.carimbo.de + 0.03) * Hp);
+    }
+    x.strokeStyle = '#dc2626';
+    x.lineWidth = 2.5;
+    x.setLineDash([10, 7]);
+    c.cortes.forEach((y) => {
+      x.beginPath();
+      x.moveTo(0, y * Hp);
+      x.lineTo(Wp, y * Hp);
+      x.stroke();
+    });
+  }
+
+  function desenharCortador(v) {
+    const n = faixasCortador().length;
+    v.innerHTML = `
+      <h1>✂️ Separar questões da folha</h1>
+      <div class="cartao">
+        <p class="mini" style="margin-top:0">A folha foi <strong>endireitada automaticamente</strong> e as divisórias viraram cortes vermelhos.
+        <strong>Toque numa linha</strong> para remover o corte · <strong>toque na imagem</strong> para criar um corte ali · a faixa sombreada é o <strong>carimbo com dados do aluno</strong>, que <strong>não entra no Banco</strong>.</p>
+        <div style="max-width:560px;margin:0 auto"><canvas id="cort-cv" style="width:100%;border-radius:8px;border:1px solid var(--linha);touch-action:manipulation"></canvas></div>
+        <div class="chips" id="sens-chips" style="margin:10px 0">
+          <span class="mini" style="align-self:center">Detecção:</span>
+          <span class="chip" data-s="0.6">menos cortes</span>
+          <span class="chip on" data-s="1">normal</span>
+          <span class="chip" data-s="1.6">mais cortes</span>
+        </div>
+        <label>Tema para estas questões (opcional)</label>
+        <input type="text" id="cort-tema" placeholder="Ex.: Perspectiva isométrica">
+        <div class="botao-linha">
+          <button id="cort-ok">✓ Guardar como ${n} questão(ões)</button>
+          <button class="secundario" id="cort-cancel">Cancelar</button>
+        </div>
+      </div>`;
+    pintarCortador();
+
+    document.getElementById('cort-cv').onclick = (e) => {
+      const c = cortador;
+      const rect = e.target.getBoundingClientRect();
+      const y = (e.clientY - rect.top) / rect.height;
+      // toque no carimbo: alterna remover/manter
+      if (c.carimbo && y >= c.carimbo.de && y <= c.carimbo.ate) {
+        c.manterCarimbo = !c.manterCarimbo;
+        App.toast(c.manterCarimbo ? 'Carimbo será mantido' : 'Carimbo será removido ✓');
+      } else {
+        // toque perto de um corte: remove; longe: adiciona
+        let perto = -1;
+        c.cortes.forEach((yy, k) => { if (Math.abs(yy - y) < 0.014) perto = k; });
+        if (perto >= 0) c.cortes.splice(perto, 1);
+        else c.cortes.push(y);
+      }
+      desenharCortador(v);
+    };
+
+    document.getElementById('sens-chips').querySelectorAll('.chip').forEach((ch) => {
+      ch.onclick = () => {
+        const prop = Folha.propor(cortador.analise, parseFloat(ch.dataset.s));
+        cortador.cortes = prop.cortes.slice();
+        cortador.carimbo = prop.carimbo;
+        cortador.manterCarimbo = false;
+        desenharCortador(v);
+      };
+    });
+
+    document.getElementById('cort-cancel').onclick = () => { cortador = null; render(v); };
+    document.getElementById('cort-ok').onclick = async () => {
+      const c = cortador;
+      const faixas = faixasCortador();
+      const tema = document.getElementById('cort-tema').value.trim();
+      App.toast('Separando as questões…');
+      const partes = Folha.recortar(c.img, c.angulo, faixas);
+      const ids = [];
+      for (let k = 0; k < partes.length; k++) {
+        const novoId = uid();
+        await DB.put('questoes', {
+          id: novoId, tipo: 'foto', tema: tema.slice(0, 40), dificuldade: 'média',
+          enunciado: `Questão ${k + 1}${tema ? ' — ' + tema : ' — folha importada'}`,
+          alternativas: [], correta: '', imagem: partes[k], gabaritoImagem: null,
+          criadaEm: new Date().toISOString(),
+        });
+        ids.push(novoId);
+      }
+      cortador = null;
+      App.toast(`✓ ${partes.length} questão(ões) guardadas, sem o carimbo`);
+      render(v, tema || null, false, ids);
+    };
+  }
 
   /* reduz imagem (padrão: máx. 1400px, JPEG 0.82) — leve para guardar e sincronizar */
   function comprimirImagem(src, max, qualidade) {
@@ -62,13 +188,12 @@ const Banco = (() => {
         paginas.push(cv.toDataURL('image/jpeg', 0.82));
       }
     } else {
-      const dataURL = await new Promise((res, rej) => {
-        const rd = new FileReader();
-        rd.onload = () => res(rd.result);
-        rd.onerror = rej;
-        rd.readAsDataURL(arq);
-      });
-      paginas.push(await comprimirImagem(dataURL));
+      /* foto da resolução: separa em faixas igual à prova e pareia em ordem */
+      const img = await Folha.carregar(arq);
+      const an = Folha.analisar(img);
+      const prop = Folha.propor(an, 1);
+      const partes = Folha.recortar(img, an.angulo, prop.faixas);
+      paginas.push(...partes);
     }
     let n = 0;
     for (let i = 0; i < Math.min(paginas.length, itemIds.length); i++) {
@@ -123,11 +248,11 @@ const Banco = (() => {
       <div class="hint">💡 Aqui ficam guardados <strong>para sempre</strong> seus exercícios e questões. Fotografe uma folha pronta ou digite — depois é só escolher na hora de montar a prova.</div>
       <div class="botao-linha">
         <button id="toggle-form">${aberto ? '▾ Fechar formulário' : '＋ Guardar novo item'}</button>
-        <label class="botao secundario" style="cursor:pointer">📄 Importar PDF/Word
-          <input type="file" id="imp-arq" accept=".pdf,.docx,.doc" style="display:none">
+        <label class="botao secundario" style="cursor:pointer">📄 Importar PDF/Word/foto
+          <input type="file" id="imp-arq" accept=".pdf,.docx,.doc,image/*" style="display:none">
         </label>
       </div>
-      <p class="mini" style="margin-top:0">Tem prova pronta em <strong>PDF</strong> ou <strong>Word (.docx)</strong>? Importe aqui: cada página vira um item do Banco, pronto para entrar nas próximas provas.</p>
+      <p class="mini" style="margin-top:0">Tem prova pronta em <strong>PDF</strong> ou <strong>Word (.docx)</strong>, ou uma <strong>folha fotografada</strong>? Importe aqui: cada página vira um item do Banco — e na foto de folha, o app <strong>separa as questões e remove o carimbo</strong> com os dados do aluno.</p>
       ${ofertaGabarito && ofertaGabarito.length ? `
       <div class="cartao" style="border:2.5px solid var(--azul)">
         <h2 style="margin-top:0">📎 Tem a prova resolvida (gabarito)?</h2>
@@ -282,8 +407,11 @@ const Banco = (() => {
         else if (/\.doc$/i.test(f.name)) {
           alert('Este é um Word antigo (.doc). Abra no Word, use "Salvar como" → .docx e importe de novo.');
           return;
+        } else if (f.type.indexOf('image/') === 0 || /\.(png|jpe?g|webp|gif|bmp)$/i.test(f.name)) {
+          await abrirCortador(v, f);
+          return;
         } else {
-          App.toast('Formato não reconhecido — use PDF ou Word (.docx)');
+          App.toast('Formato não reconhecido — use PDF, Word (.docx) ou foto');
           return;
         }
         App.toast(`✓ ${n} item(ns) importados para o Banco`);

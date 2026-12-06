@@ -96,7 +96,8 @@ const Ajuda = (() => {
         </details>
         <details class="ajuda-bloco">
           <summary>Tenho provas prontas em PDF ou Word — como aproveito?</summary>
-          <p style="margin-bottom:0">No <strong>Banco</strong>, toque em <strong>📄 Importar PDF/Word</strong>: cada página do PDF vira um item (foto nítida da página); do Word (.docx), o texto e as imagens viram itens. Depois é só escolher esses itens ao montar a prova. Word antigo (.doc)? Abra no Word, "Salvar como" → .docx.</p>
+          <p>No <strong>Banco</strong>, toque em <strong>📄 Importar PDF/Word/foto</strong>: cada página do PDF vira um item (foto nítida da página); do Word (.docx), o texto e as imagens viram itens. Depois é só escolher esses itens ao montar a prova. Word antigo (.doc)? Abra no Word, "Salvar como" → .docx.</p>
+          <p style="margin-bottom:0">📷 <strong>Fotografou uma folha de exercícios ou prancha?</strong> O app endireita a foto, <strong>separa cada questão</strong> pelas linhas da folha e <strong>remove o carimbo</strong> com nome do aluno — você confere os cortes na tela antes de guardar. E se tiver a <strong>folha resolvida</strong>, importe como gabarito logo em seguida: ela aparece na hora de corrigir.</p>
         </details>
         <details class="ajuda-bloco">
           <summary>E as questões práticas (desenhos)?</summary>
