@@ -4,6 +4,72 @@ const Banco = (() => {
   let fotoData = null; // imagem temporária do formulário
   let busca = '';
 
+  /* reduz imagem para no máx. 1400px (JPEG) — leve para guardar e sincronizar */
+  function comprimirImagem(src) {
+    return new Promise((res, rej) => {
+      const img = new Image();
+      img.onload = () => {
+        const max = 1400, escala = Math.min(1, max / Math.max(img.width, img.height));
+        const cv = document.createElement('canvas');
+        cv.width = Math.round(img.width * escala); cv.height = Math.round(img.height * escala);
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        res(cv.toDataURL('image/jpeg', 0.82));
+      };
+      img.onerror = () => rej(new Error('imagem ilegível'));
+      img.src = src;
+    });
+  }
+
+  /* PDF: cada página vira um item do banco (foto da página) */
+  async function importarPdf(arq, nome) {
+    if (typeof pdfjsLib === 'undefined') throw new Error('leitor de PDF ainda carregando — tente de novo em alguns segundos');
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'js/vendor/pdf.worker.min.js';
+    const pdf = await pdfjsLib.getDocument({ data: await arq.arrayBuffer() }).promise;
+    for (let p = 1; p <= pdf.numPages; p++) {
+      const pagina = await pdf.getPage(p);
+      const vp = pagina.getViewport({ scale: 2 });
+      const cv = document.createElement('canvas');
+      cv.width = vp.width; cv.height = vp.height;
+      await pagina.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+      await DB.put('questoes', {
+        id: uid(), tipo: 'foto', tema: nome.slice(0, 40), dificuldade: 'média',
+        enunciado: `${nome} — página ${p} de ${pdf.numPages}`, alternativas: [], correta: '',
+        imagem: cv.toDataURL('image/jpeg', 0.82), criadaEm: new Date().toISOString(),
+      });
+    }
+    return pdf.numPages;
+  }
+
+  /* Word (.docx): o texto vira um item e cada imagem embutida vira um item */
+  async function importarDocx(arq, nome) {
+    if (typeof mammoth === 'undefined') throw new Error('leitor de Word ainda carregando — tente de novo em alguns segundos');
+    const buf = await arq.arrayBuffer();
+    let n = 0;
+    const texto = ((await mammoth.extractRawText({ arrayBuffer: buf })).value || '').trim();
+    if (texto) {
+      await DB.put('questoes', {
+        id: uid(), tipo: 'foto', tema: nome.slice(0, 40), dificuldade: 'média',
+        enunciado: texto, alternativas: [], correta: '', imagem: null,
+        criadaEm: new Date().toISOString(),
+      });
+      n++;
+    }
+    const html = (await mammoth.convertToHtml({ arrayBuffer: buf })).value || '';
+    const div = document.createElement('div');
+    div.innerHTML = html;
+    const imagens = [...div.querySelectorAll('img')].map((i) => i.src).filter((s) => s.indexOf('data:') === 0);
+    for (let i = 0; i < imagens.length; i++) {
+      await DB.put('questoes', {
+        id: uid(), tipo: 'foto', tema: nome.slice(0, 40), dificuldade: 'média',
+        enunciado: `${nome} — imagem ${i + 1}`, alternativas: [], correta: '',
+        imagem: await comprimirImagem(imagens[i]), criadaEm: new Date().toISOString(),
+      });
+      n++;
+    }
+    if (!n) throw new Error('não encontrei texto nem imagens neste documento');
+    return n;
+  }
+
   async function render(v, filtroTema, formAberto) {
     const questoes = (await DB.all('questoes')).sort((a, b) => b.criadaEm.localeCompare(a.criadaEm));
     const temas = [...new Set(questoes.map((q) => q.tema).filter(Boolean))];
@@ -13,7 +79,13 @@ const Banco = (() => {
     v.innerHTML = `
       <h1>Banco de questões <span class="mini">(${questoes.length} ${questoes.length === 1 ? 'item' : 'itens'})</span></h1>
       <div class="hint">💡 Aqui ficam guardados <strong>para sempre</strong> seus exercícios e questões. Fotografe uma folha pronta ou digite — depois é só escolher na hora de montar a prova.</div>
-      <button id="toggle-form">${aberto ? '▾ Fechar formulário' : '＋ Guardar novo item'}</button>
+      <div class="botao-linha">
+        <button id="toggle-form">${aberto ? '▾ Fechar formulário' : '＋ Guardar novo item'}</button>
+        <label class="botao secundario" style="cursor:pointer">📄 Importar PDF/Word
+          <input type="file" id="imp-arq" accept=".pdf,.docx,.doc" style="display:none">
+        </label>
+      </div>
+      <p class="mini" style="margin-top:0">Tem prova pronta em <strong>PDF</strong> ou <strong>Word (.docx)</strong>? Importe aqui: cada página vira um item do Banco, pronto para entrar nas próximas provas.</p>
       <div class="cartao" id="form-q" style="${aberto ? '' : 'display:none'}">
         <div class="passo"><span class="n">1</span><span class="t">Que tipo de item é?</span></div>
         <div class="chips" id="tipo-chips">
@@ -128,24 +200,42 @@ const Banco = (() => {
     chips('dif-chips', 'dif', (d) => { dificuldade = d; });
     chips('correta-chips', 'c', (c) => { correta = c; });
 
-    document.getElementById('foto-input').onchange = (e) => {
+    document.getElementById('foto-input').onchange = async (e) => {
       const f = e.target.files[0];
       if (!f) return;
       const rd = new FileReader();
-      rd.onload = () => {
-        const img = new Image();
-        img.onload = () => {
-          const max = 1400, escala = Math.min(1, max / Math.max(img.width, img.height));
-          const cv = document.createElement('canvas');
-          cv.width = Math.round(img.width * escala); cv.height = Math.round(img.height * escala);
-          cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
-          fotoData = cv.toDataURL('image/jpeg', 0.82);
-          document.getElementById('foto-prev').innerHTML =
-            `<img src="${fotoData}" style="max-width:100%;border-radius:10px;border:1px solid var(--linha)">`;
-        };
-        img.src = rd.result;
+      rd.onload = async () => {
+        fotoData = await comprimirImagem(rd.result);
+        document.getElementById('foto-prev').innerHTML =
+          `<img src="${fotoData}" style="max-width:100%;border-radius:10px;border:1px solid var(--linha)">`;
       };
       rd.readAsDataURL(f);
+    };
+
+    document.getElementById('imp-arq').onchange = async (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      e.target.value = '';
+      const nome = f.name.replace(/\.[^.]+$/, '');
+      App.toast('Importando arquivo…');
+      try {
+        let n;
+        if (/\.pdf$/i.test(f.name)) n = await importarPdf(f, nome);
+        else if (/\.docx$/i.test(f.name)) n = await importarDocx(f, nome);
+        else if (/\.doc$/i.test(f.name)) {
+          alert('Este é um Word antigo (.doc). Abra no Word, use "Salvar como" → .docx e importe de novo.');
+          return;
+        } else {
+          App.toast('Formato não reconhecido — use PDF ou Word (.docx)');
+          return;
+        }
+        App.toast(`✓ ${n} item(ns) importados para o Banco`);
+        busca = '';
+        render(v, nome.slice(0, 40), false);
+      } catch (err) {
+        console.error(err);
+        alert('Não consegui ler este arquivo: ' + ((err && err.message) || err));
+      }
     };
 
     document.getElementById('salvar-q').onclick = async () => {

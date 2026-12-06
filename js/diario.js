@@ -118,9 +118,15 @@ const Diario = (() => {
       <select id="sel-turma">${turmas.map((t) => `<option value="${t.id}">${App.esc(t.nome)}</option>`).join('')}</select>
       <div id="matriz"></div>
 
+      ${typeof Nuvem !== 'undefined' && Nuvem.configurada() ? `
       <div class="cartao">
-        <h2 style="margin-top:0">🔄 Sincronizar celular ↔ computador</h2>
-        <p class="mini" style="margin-top:0">Leva só as <strong>mudanças</strong> de um aparelho para o outro e <strong>junta</strong> com o que já existe — nada é substituído à força.</p>
+        <h2 style="margin-top:0">☁️ Sincronização automática</h2>
+        <div id="nuvem-estado"><p class="mini">verificando…</p></div>
+      </div>` : ''}
+
+      <div class="cartao">
+        <h2 style="margin-top:0">🔄 Sincronizar por arquivo</h2>
+        <p class="mini" style="margin-top:0">Leva só as <strong>mudanças</strong> de um aparelho para o outro e <strong>junta</strong> com o que já existe — nada é substituído à força. Funciona <strong>sem internet</strong> (o arquivo vai por WhatsApp/e-mail).</p>
         <div class="hint" style="margin:8px 0">📱 Fotografou folhas no celular? Exporte as mudanças → importe no 💻 computador e organize com teclado e mouse. Montou a prova no PC? Mesmo caminho de volta.</div>
         <div class="botao-linha">
           <button id="sync-exp">📤 Exportar mudanças</button>
@@ -195,7 +201,46 @@ const Diario = (() => {
       <p class="mini">${correcoes.filter((c) => provasT.some((p) => p.id === c.provaId)).length} correção(ões) registradas nesta turma · as médias consideram só os cartões já lidos.</p>`;
     }
 
-    /* --- sincronização --- */
+    /* --- nuvem (sincronização automática) --- */
+    async function desenharNuvem() {
+      const box = document.getElementById('nuvem-estado');
+      if (!box) return;
+      const st = await Nuvem.estado();
+      if (st.conectado) {
+        box.innerHTML = `
+          <div class="okbox" style="margin:0 0 10px">✓ Conectado ao espaço <strong>${App.esc(st.codigo)}</strong>. O que mudar aqui aparece nos outros aparelhos em segundos — e o que mudar lá aparece aqui, <strong>sem apertar nada</strong>.</div>
+          <button class="secundario" id="nuvem-sair">Desconectar este aparelho</button>
+          <p class="mini" style="margin-top:8px">Sem internet, tudo continua funcionando: o app guarda as mudanças e acerta com os outros aparelhos quando a conexão voltar.</p>`;
+        document.getElementById('nuvem-sair').onclick = async () => {
+          if (!confirm('Desconectar da nuvem? Os dados ficam neste aparelho, mas param de sincronizar sozinhos.')) return;
+          await Nuvem.desconectar();
+          App.toast('Nuvem desconectada');
+          desenharNuvem();
+        };
+      } else {
+        box.innerHTML = `
+          <p class="mini" style="margin-top:0">Com a nuvem, celular e computador se atualizam <strong>sozinhos</strong>, sem exportar arquivo. Todos os aparelhos usam o mesmo <strong>código do espaço</strong>.</p>
+          <label>Código do espaço</label>
+          <input type="text" id="nuvem-codigo" placeholder="Ex.: PRANCHA-2026" style="text-transform:uppercase" autocomplete="off">
+          <div class="botao-linha"><button id="nuvem-entrar">☁️ Conectar este aparelho</button></div>
+          <p class="mini">Primeiro aparelho da família? Invente um código (mínimo 6 letras/números) e anote — os outros aparelhos digitam o mesmo. Quem souber o código enxerga os dados: não compartilhe fora de casa.</p>`;
+        document.getElementById('nuvem-entrar').onclick = async () => {
+          const codigo = document.getElementById('nuvem-codigo').value.trim();
+          if (codigo.length < 6) return App.toast('Use um código de pelo menos 6 caracteres');
+          App.toast('Conectando à nuvem…');
+          try {
+            await Nuvem.conectar(codigo);
+            App.toast('☁️ Conectado ✓');
+          } catch (err) {
+            alert('Não consegui conectar: ' + ((err && err.message) || err));
+          }
+          desenharNuvem();
+        };
+      }
+    }
+    desenharNuvem();
+
+    /* --- sincronização por arquivo --- */
     document.getElementById('sync-exp').onclick = async () => {
       const selo = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
       await compartilharOuBaixar(`prancheta-mudancas-${selo}.json`, await syncExport(false));

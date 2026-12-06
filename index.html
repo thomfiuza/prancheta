@@ -33,6 +33,12 @@
   <a href="#/diario" data-rota="diario">📊<span>Diário</span></a>
 </nav>
 
+<script src="js/vendor/firebase-app-compat.js"></script>
+<script src="js/vendor/firebase-auth-compat.js"></script>
+<script src="js/vendor/firebase-firestore-compat.js"></script>
+<script defer src="js/vendor/pdf.min.js"></script>
+<script defer src="js/vendor/mammoth.browser.min.js"></script>
+<script src="js/firebase-config.js"></script>
 <script src="js/db.js"></script>
 <script src="js/cardlayout.js"></script>
 <script src="js/vision.js"></script>
@@ -42,9 +48,11 @@
 <script src="js/prova.js"></script>
 <script src="js/corrigir.js"></script>
 <script src="js/diario.js"></script>
+<script src="js/nuvem.js"></script>
 <script src="js/ajuda.js"></script>
 <script>
   App.iniciar();
+  Nuvem.iniciar();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('sw.js').catch(()=>{});
   }

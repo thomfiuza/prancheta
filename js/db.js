@@ -38,6 +38,15 @@ const DB = (() => {
 
   const carimbo = (v) => ({ ...v, atualizadoEm: new Date().toISOString() });
 
+  /* gancho disparado após gravações/exclusões NORMAIS (usado pela nuvem).
+     Gravações cruas (putRaw/delRaw, vindas de sincronização) não disparam —
+     é o que impede o efeito "eco" entre aparelhos. */
+  let _aoGravar = null;
+  function avisar(op, nomeLoja, dados) {
+    if (!_aoGravar || nomeLoja === 'config') return;
+    try { _aoGravar(op, nomeLoja, dados); } catch (e) { console.warn(e); }
+  }
+
   /* Exclusões ficam registradas para a sincronização saber o que apagar no outro aparelho */
   async function registrarExclusao(nomeLoja, id) {
     if (nomeLoja === 'config') return;
@@ -51,13 +60,16 @@ const DB = (() => {
     /* gravação normal (uso do app): carimba a alteração */
     async put(nomeLoja, valor) {
       const v = nomeLoja === 'config' ? valor : carimbo(valor);
-      return req((await loja(nomeLoja, 'readwrite')).put(v));
+      const r = await req((await loja(nomeLoja, 'readwrite')).put(v));
+      avisar('put', nomeLoja, [v]);
+      return r;
     },
     async bulkPut(nomeLoja, valores) {
       const os = await loja(nomeLoja, 'readwrite');
-      valores.forEach((v) => os.put(nomeLoja === 'config' ? v : carimbo(v)));
+      const gravados = valores.map((v) => (nomeLoja === 'config' ? v : carimbo(v)));
+      gravados.forEach((v) => os.put(v));
       return new Promise((res, rej) => {
-        os.transaction.oncomplete = () => res();
+        os.transaction.oncomplete = () => { avisar('put', nomeLoja, gravados); res(); };
         os.transaction.onerror = (e) => rej(e.target.error);
       });
     },
@@ -77,10 +89,13 @@ const DB = (() => {
     async del(nomeLoja, id) {
       await req((await loja(nomeLoja, 'readwrite')).delete(id));
       await registrarExclusao(nomeLoja, id);
+      avisar('del', nomeLoja, [id]);
     },
     /* exclusão crua (aplicar lápide vinda de outro aparelho): não re-registra */
     async delRaw(nomeLoja, id) { return req((await loja(nomeLoja, 'readwrite')).delete(id)); },
     async clear(nomeLoja) { return req((await loja(nomeLoja, 'readwrite')).clear()); },
+    /* registra (ou remove, com null) o gancho pós-gravação — usado pela nuvem */
+    aoGravar(fn) { _aoGravar = fn; },
   };
 })();
 

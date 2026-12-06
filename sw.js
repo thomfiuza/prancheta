@@ -1,10 +1,11 @@
 /* Prancheta — service worker (offline total) */
-const CACHE = 'prancheta-v3';
+const CACHE = 'prancheta-v4';
 const ARQUIVOS = [
   './',
   './index.html',
   './manifest.webmanifest',
   './css/styles.css',
+  './js/firebase-config.js',
   './js/db.js',
   './js/cardlayout.js',
   './js/vision.js',
@@ -14,7 +15,14 @@ const ARQUIVOS = [
   './js/prova.js',
   './js/corrigir.js',
   './js/diario.js',
+  './js/nuvem.js',
   './js/ajuda.js',
+  './js/vendor/firebase-app-compat.js',
+  './js/vendor/firebase-auth-compat.js',
+  './js/vendor/firebase-firestore-compat.js',
+  './js/vendor/pdf.min.js',
+  './js/vendor/pdf.worker.min.js',
+  './js/vendor/mammoth.browser.min.js',
   './icons/icon-192.png',
   './icons/icon-512.png'
 ];

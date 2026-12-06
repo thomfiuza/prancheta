@@ -62,13 +62,15 @@ const Ajuda = (() => {
         </details>
         <details class="ajuda-bloco">
           <summary>🔄 Usar celular E computador juntos (sincronização)</summary>
-          <p>Cada aparelho guarda sua própria cópia dos dados (privacidade total, sem internet). Para deixar os dois iguais, existe a <strong>sincronização por mudanças</strong>:</p>
+          ${typeof Nuvem !== 'undefined' && Nuvem.configurada() ? `
+          <p><strong>☁️ Modo automático (nuvem):</strong> em <strong>Diário → Sincronização automática</strong>, digite o <strong>código do espaço</strong> da família em cada aparelho — uma vez só. A partir daí, tudo se atualiza sozinho em segundos. Sem internet, o app guarda e acerta depois.</p>` : ''}
+          <p><strong>📁 Modo por arquivo (sempre disponível, mesmo sem internet):</strong> cada aparelho guarda sua própria cópia dos dados. Para deixar os dois iguais manualmente:</p>
           <ol class="passos">
             <li>No aparelho onde você trabalhou: <strong>Diário → 📤 Exportar mudanças</strong>. No celular, dá para mandar o arquivo direto por WhatsApp ou e-mail.</li>
             <li>No outro aparelho: <strong>Diário → 📥 Importar mudanças</strong> e escolher o arquivo.</li>
             <li>Pronto! As mudanças se <strong>juntam</strong> — quem foi alterado por último vale, e nada é apagado à força.</li>
           </ol>
-          <p><strong>Rotina que funciona melhor:</strong> 📱 celular <strong>fotografa</strong> folhas e <strong>corrige</strong> cartões · 💻 computador <strong>digita</strong> o Banco, <strong>monta</strong> provas e <strong>imprime</strong>. Sincronize sempre que trocar de aparelho.</p>
+          <p><strong>Rotina que funciona melhor:</strong> 📱 celular <strong>fotografa</strong> folhas e <strong>corrige</strong> cartões · 💻 computador <strong>digita</strong> o Banco, <strong>monta</strong> provas e <strong>imprime</strong>.</p>
           <p class="mini" style="margin-bottom:0">💡 Dica: crie alunos e provas sempre no <strong>mesmo</strong> aparelho (ou sincronize antes), para os códigos nunca se repetirem. O <strong>Backup completo</strong> continua valendo como seguro contra perda do aparelho — ele, sim, substitui tudo ao restaurar.</p>
         </details>
         <div class="aviso" style="margin-bottom:0">⚠️ Os dados ficam <strong>no aparelho</strong>. Se trocar de celular ou computador, leve tudo junto com <strong>Diário → Backup completo</strong> (exportar no velho, restaurar no novo).</div>
@@ -93,8 +95,12 @@ const Ajuda = (() => {
           <p>É só fotografar o mesmo cartão de novo: a leitura nova <strong>substitui</strong> a anterior.</p>
         </details>
         <details class="ajuda-bloco">
+          <summary>Tenho provas prontas em PDF ou Word — como aproveito?</summary>
+          <p style="margin-bottom:0">No <strong>Banco</strong>, toque em <strong>📄 Importar PDF/Word</strong>: cada página do PDF vira um item (foto nítida da página); do Word (.docx), o texto e as imagens viram itens. Depois é só escolher esses itens ao montar a prova. Word antigo (.doc)? Abra no Word, "Salvar como" → .docx.</p>
+        </details>
+        <details class="ajuda-bloco">
           <summary>Meus dados ficam aonde?</summary>
-          <p>Tudo — turmas, alunos, banco de questões, fotos, provas, respostas e notas — fica <strong>dentro do navegador deste aparelho</strong>, num armazenamento interno que só este app enxerga. Nada é enviado para a internet: o site do GitHub só entrega o <em>programa</em>, nunca os seus dados.</p>
+          <p>Tudo — turmas, alunos, banco de questões, fotos, provas, respostas e notas — fica <strong>dentro do navegador deste aparelho</strong>, num armazenamento interno que só este app enxerga.${typeof Nuvem !== 'undefined' && Nuvem.configurada() ? ' Se a <strong>nuvem</strong> estiver conectada, uma cópia sincronizada fica também no espaço da sua família (Firebase/Google), acessível apenas a quem tem o código.' : ' Nada é enviado para a internet: o site do GitHub só entrega o <em>programa</em>, nunca os seus dados.'}</p>
           <p style="margin-bottom:0">Por isso o backup (Diário → Backup completo) é seu amigo: ele empacota TUDO num arquivo só, para guardar ou levar a outro aparelho.</p>
         </details>
         <details class="ajuda-bloco">

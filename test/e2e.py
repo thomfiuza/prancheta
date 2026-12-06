@@ -201,6 +201,42 @@ def main():
             ctx_b.close()
             log("exclusão no A viajou e removeu no B (lápides funcionam)")
 
+            # 9. importação de provas prontas (PDF e Word) + nuvem escondida sem config
+            log("testando importação de PDF/Word…")
+            try:
+                import pymupdf
+            except ImportError:
+                import fitz as pymupdf
+            doc = pymupdf.open()
+            pg = doc.new_page()
+            pg.insert_text((72, 120), "Questao importada de PDF - perspectiva isometrica", fontsize=16)
+            doc.save("/tmp/teste-prova.pdf")
+            doc.close()
+            import docx
+            d = docx.Document()
+            d.add_paragraph("Questao importada de Word sobre escala 1:50")
+            d.save("/tmp/teste-questoes.docx")
+
+            page.click("#nav a[data-rota='banco']")
+            page.wait_for_selector("#imp-arq", state="attached")
+            antes = len(page.evaluate("DB.all('questoes')"))
+            page.set_input_files("#imp-arq", "/tmp/teste-prova.pdf")
+            page.wait_for_selector("text=página 1 de 1", timeout=10000)
+            page.set_input_files("#imp-arq", "/tmp/teste-questoes.docx")
+            page.wait_for_selector("text=Questao importada de Word sobre escala", timeout=10000)
+            itens = page.evaluate("DB.all('questoes')")
+            assert len(itens) == antes + 2, f"esperava +2 itens, veio {len(itens) - antes}"
+            pdf_item = [q for q in itens if "página 1 de 1" in (q.get("enunciado") or "")]
+            word_item = [q for q in itens if "escala 1:50" in (q.get("enunciado") or "")]
+            assert pdf_item and pdf_item[0]["imagem"].startswith("data:image/jpeg"), "PDF não virou imagem"
+            assert word_item, "texto do Word não virou item"
+            log("PDF virou item com imagem de página; Word virou item de texto ✓")
+
+            page.click("#nav a[data-rota='diario']")
+            page.wait_for_selector("h1:has-text('Diário')")
+            assert page.locator("#nuvem-estado").count() == 0, "nuvem deveria ficar escondida sem firebase-config"
+            log("nuvem corretamente escondida (config ainda é o de exemplo)")
+
             browser.close()
             if erros:
                 print("\nERROS DE CONSOLE/PÁGINA:")
