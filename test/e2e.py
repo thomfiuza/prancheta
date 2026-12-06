@@ -362,6 +362,20 @@ def main():
             assert all(h < 500 for h in dims), f"carimbo parece não ter saído: alturas {dims}"
             log("folha separada em 2 questões e carimbo removido ✓")
 
+            # 12. lote: várias fotos de uma vez, uma confirmação por folha
+            log("testando importação em lote (2 fotos de uma vez)…")
+            antes_l = len(page.evaluate("DB.all('questoes')"))
+            page.set_input_files("#imp-arq", ["/tmp/folha-teste.png", "/tmp/folha-teste.png"])
+            page.wait_for_selector("#cort-ok", timeout=15000)
+            assert "Folha 1 de 2" in page.inner_text(".cartao")
+            page.click("#cort-ok")
+            page.wait_for_selector("text=Folha 2 de 2", timeout=15000)
+            page.click("#cort-ok")
+            page.wait_for_selector("#imp-arq", state="attached", timeout=10000)
+            itens_l = len(page.evaluate("DB.all('questoes')"))
+            assert itens_l == antes_l + 4, f"esperava +4 itens, veio {itens_l - antes_l}"
+            log("lote de 2 folhas virou 4 questões, uma confirmação por folha ✓")
+
             browser.close()
             if erros:
                 print("\nERROS DE CONSOLE/PÁGINA:")

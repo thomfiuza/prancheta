@@ -6,18 +6,26 @@ const Banco = (() => {
   let busca = '';
   let cortador = null; // estado da Tesoura (separação de folha em questões)
 
-  /* ---------- a Tesoura: foto de folha → questões separadas, sem carimbo ---------- */
-  async function abrirCortador(v, arquivo) {
-    App.toast('Analisando a folha…');
-    const img = await Folha.carregar(arquivo);
+  /* ---------- a Tesoura: foto(s) de folha → questões separadas, sem carimbo ---------- */
+  async function abrirCortador(v, arquivos) {
+    cortador = { fila: arquivos, indice: 0, tema: '' };
+    await carregarFolhaDaFila(v);
+  }
+
+  async function carregarFolhaDaFila(v) {
+    const c = cortador;
+    App.toast(c.fila.length > 1 ? `Analisando a folha ${c.indice + 1} de ${c.fila.length}…` : 'Analisando a folha…');
+    const img = await Folha.carregar(c.fila[c.indice]);
     const an = Folha.analisar(img);
     const prop = Folha.propor(an, 1);
-    cortador = {
-      img, angulo: an.angulo, analise: an,
-      cortes: prop.cortes.slice(),
-      carimbo: prop.carimbo, manterCarimbo: false,
-      inicio: prop.faixas[0].de, fim: prop.faixas[prop.faixas.length - 1].ate,
-    };
+    c.img = img;
+    c.angulo = an.angulo;
+    c.analise = an;
+    c.cortes = prop.cortes.slice();
+    c.carimbo = prop.carimbo;
+    c.manterCarimbo = false;
+    c.inicio = prop.faixas[0].de;
+    c.fim = prop.faixas[prop.faixas.length - 1].ate;
     desenharCortador(v);
   }
 
@@ -57,10 +65,13 @@ const Banco = (() => {
   }
 
   function desenharCortador(v) {
+    const c = cortador;
     const n = faixasCortador().length;
+    const emLote = c.fila.length > 1;
     v.innerHTML = `
       <h1>✂️ Separar questões da folha</h1>
       <div class="cartao">
+        ${emLote ? `<p class="mini" style="margin-top:0"><strong>Folha ${c.indice + 1} de ${c.fila.length}</strong> — confirme cada uma com um toque; o app cuida do resto.</p>` : ''}
         <p class="mini" style="margin-top:0">A folha foi <strong>endireitada automaticamente</strong> e as divisórias viraram cortes vermelhos.
         <strong>Toque numa linha</strong> para remover o corte · <strong>toque na imagem</strong> para criar um corte ali · a faixa sombreada é o <strong>carimbo com dados do aluno</strong>, que <strong>não entra no Banco</strong>.</p>
         <div style="max-width:560px;margin:0 auto"><canvas id="cort-cv" style="width:100%;border-radius:8px;border:1px solid var(--linha);touch-action:manipulation"></canvas></div>
@@ -71,9 +82,10 @@ const Banco = (() => {
           <span class="chip" data-s="1.6">mais cortes</span>
         </div>
         <label>Tema para estas questões (opcional)</label>
-        <input type="text" id="cort-tema" placeholder="Ex.: Perspectiva isométrica">
+        <input type="text" id="cort-tema" placeholder="Ex.: Perspectiva isométrica" value="${App.esc(c.tema)}">
         <div class="botao-linha">
-          <button id="cort-ok">✓ Guardar como ${n} questão(ões)</button>
+          <button id="cort-ok">✓ Guardar como ${n} questão(ões)${emLote && c.indice + 1 < c.fila.length ? ' e ir para a próxima' : ''}</button>
+          ${emLote ? '<button class="secundario" id="cort-pular">Pular esta folha</button>' : ''}
           <button class="secundario" id="cort-cancel">Cancelar</button>
         </div>
       </div>`;
@@ -107,11 +119,18 @@ const Banco = (() => {
       };
     });
 
+    const pular = document.getElementById('cort-pular');
+    if (pular) pular.onclick = async () => {
+      cortador.tema = document.getElementById('cort-tema').value.trim();
+      cortador.indice++;
+      await carregarFolhaDaFila(v);
+    };
     document.getElementById('cort-cancel').onclick = () => { cortador = null; render(v); };
     document.getElementById('cort-ok').onclick = async () => {
       const c = cortador;
       const faixas = faixasCortador();
       const tema = document.getElementById('cort-tema').value.trim();
+      c.tema = tema; // mantém o tema nas próximas folhas do lote
       App.toast('Separando as questões…');
       const partes = Folha.recortar(c.img, c.angulo, faixas);
       const ids = [];
@@ -125,9 +144,15 @@ const Banco = (() => {
         });
         ids.push(novoId);
       }
-      cortador = null;
       App.toast(`✓ ${partes.length} questão(ões) guardadas, sem o carimbo`);
-      render(v, tema || null, false, ids);
+      if (c.indice + 1 < c.fila.length) {
+        c.indice++;
+        await carregarFolhaDaFila(v);
+      } else {
+        const eraLote = c.fila.length > 1;
+        cortador = null;
+        render(v, tema || null, false, eraLote ? null : ids);
+      }
     };
   }
 
@@ -249,7 +274,7 @@ const Banco = (() => {
       <div class="botao-linha">
         <button id="toggle-form">${aberto ? '▾ Fechar formulário' : '＋ Guardar novo item'}</button>
         <label class="botao secundario" style="cursor:pointer">📄 Importar PDF/Word/foto
-          <input type="file" id="imp-arq" accept=".pdf,.docx,.doc,image/*" style="display:none">
+          <input type="file" id="imp-arq" accept=".pdf,.docx,.doc,image/*" multiple style="display:none">
         </label>
       </div>
       <p class="mini" style="margin-top:0">Tem prova pronta em <strong>PDF</strong> ou <strong>Word (.docx)</strong>, ou uma <strong>folha fotografada</strong>? Importe aqui: cada página vira um item do Banco — e na foto de folha, o app <strong>separa as questões e remove o carimbo</strong> com os dados do aluno.</p>
@@ -395,28 +420,30 @@ const Banco = (() => {
     };
 
     document.getElementById('imp-arq').onchange = async (e) => {
-      const f = e.target.files[0];
-      if (!f) return;
+      const arquivos = [...e.target.files];
+      if (!arquivos.length) return;
       e.target.value = '';
-      const nome = f.name.replace(/\.[^.]+$/, '');
+      const ehImagem = (f) => f.type.indexOf('image/') === 0 || /\.(png|jpe?g|webp|gif|bmp)$/i.test(f.name);
+      const imagens = arquivos.filter(ehImagem);
+      const docs = arquivos.filter((f) => !ehImagem(f));
       App.toast('Importando arquivo…');
       try {
-        let n, idsPdf = null;
-        if (/\.pdf$/i.test(f.name)) { idsPdf = await importarPdf(f, nome); n = idsPdf.length; }
-        else if (/\.docx$/i.test(f.name)) n = await importarDocx(f, nome);
-        else if (/\.doc$/i.test(f.name)) {
-          alert('Este é um Word antigo (.doc). Abra no Word, use "Salvar como" → .docx e importe de novo.');
-          return;
-        } else if (f.type.indexOf('image/') === 0 || /\.(png|jpe?g|webp|gif|bmp)$/i.test(f.name)) {
-          await abrirCortador(v, f);
-          return;
-        } else {
-          App.toast('Formato não reconhecido — use PDF, Word (.docx) ou foto');
-          return;
+        let n = 0, idsPdf = null, nomePdf = '';
+        for (const f of docs) {
+          const nome = f.name.replace(/\.[^.]+$/, '');
+          if (/\.pdf$/i.test(f.name)) {
+            const ids = await importarPdf(f, nome);
+            n += ids.length;
+            if (arquivos.length === 1) { idsPdf = ids; nomePdf = nome; }
+          } else if (/\.docx$/i.test(f.name)) n += await importarDocx(f, nome);
+          else if (/\.doc$/i.test(f.name)) alert('"' + f.name + '" é um Word antigo (.doc). Abra no Word, use "Salvar como" → .docx e importe de novo.');
+          else App.toast('Formato não reconhecido: ' + f.name);
         }
-        App.toast(`✓ ${n} item(ns) importados para o Banco`);
+        if (imagens.length) { await abrirCortador(v, imagens); return; }
+        if (n) App.toast(`✓ ${n} item(ns) importados para o Banco`);
         busca = '';
-        render(v, nome.slice(0, 40), false, idsPdf);
+        if (idsPdf) render(v, nomePdf.slice(0, 40), false, idsPdf);
+        else if (n) render(v);
       } catch (err) {
         console.error(err);
         alert('Não consegui ler este arquivo: ' + ((err && err.message) || err));

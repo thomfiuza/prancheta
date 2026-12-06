@@ -105,6 +105,16 @@ const Ajuda = (() => {
           <p style="margin-bottom:0">A nota final combina objetivas e práticas conforme os <strong>pesos</strong> definidos na prova. Item prático em branco fica como "avaliar depois" e não entra na conta. A palavra final é sempre sua — o app só apresenta e registra.</p>
         </details>
         <details class="ajuda-bloco">
+          <summary>Como o app separa as questões de uma foto?</summary>
+          <ol class="passos">
+            <li><strong>Endireita</strong>: ele gira a imagem até as linhas da folha ficarem retas (automático).</li>
+            <li><strong>Procura divisórias</strong>: linhas finas e escuras que cruzam a folha viram cortes propostos.</li>
+            <li><strong>Reconhece o carimbo</strong>: a grade de campos do rodapé (nome, data, nota) é marcada para <strong>não entrar</strong> no Banco — dados do aluno ficam de fora.</li>
+            <li><strong>Você confere</strong>: toque numa linha para tirar o corte, toque na imagem para criar um corte, e confirme. O app nunca decide sozinho.</li>
+          </ol>
+          <p style="margin-bottom:0">💡 Voltou da aula com várias folhas? Selecione <strong>várias fotos de uma vez</strong>: o app analisa uma por uma e você só confirma cada corte com um toque.</p>
+        </details>
+        <details class="ajuda-bloco">
           <summary>Meus dados ficam aonde?</summary>
           <p>Tudo — turmas, alunos, banco de questões, fotos, provas, respostas e notas — fica <strong>dentro do navegador deste aparelho</strong>, num armazenamento interno que só este app enxerga.${typeof Nuvem !== 'undefined' && Nuvem.configurada() ? ' Se a <strong>nuvem</strong> estiver conectada, uma cópia sincronizada fica também no espaço da sua família (Firebase/Google), acessível apenas a quem tem o código.' : ' Nada é enviado para a internet: o site do GitHub só entrega o <em>programa</em>, nunca os seus dados.'}</p>
           <p style="margin-bottom:0">Por isso o backup (Diário → Backup completo) é seu amigo: ele empacota TUDO num arquivo só, para guardar ou levar a outro aparelho.</p>
