@@ -103,6 +103,7 @@ const Ajuda = (() => {
           <summary>E as questões práticas (desenhos)?</summary>
           <p>Itens de desenho/prancha entram na prova como <strong>Parte 2 — correção manual</strong>. Na hora de corrigir, logo após a leitura do cartão, o app mostra a <strong>correção assistida</strong>: a resolução/gabarito de cada item na tela (se você anexou no Banco ou ao importar a prova), espaço para <strong>fotografar a resposta do aluno</strong> e a nota de cada item, de 0 a 10.</p>
           <p style="margin-bottom:0">A nota final combina objetivas e práticas conforme os <strong>pesos</strong> definidos na prova. Item prático em branco fica como "avaliar depois" e não entra na conta. A palavra final é sempre sua — o app só apresenta e registra.</p>
+          <p style="margin-bottom:0">💡 <strong>Critérios de desconto:</strong> ao montar a prova (passo 3), você pode escrever os critérios, um por linha — ex.: <em>sem escala −2</em>, <em>faltou cotagem −1</em>. Na correção, eles viram caixinhas de marcar: a nota do item começa em 10 e cada marca desconta o valor indicado. Você pode ajustar o número final livremente.</p>
         </details>
         <details class="ajuda-bloco">
           <summary>Como o app separa as questões de uma foto?</summary>

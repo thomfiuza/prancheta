@@ -95,6 +95,9 @@ const Provas = (() => {
         <div class="passo" style="margin-top:0"><span class="n">3</span><span class="t">Revisar, dar pesos e salvar</span></div>
         <p class="mini" id="sel-count" style="margin-top:0"></p>
         <div id="sel-lista"></div>
+        <label style="margin-top:10px">Critérios de desconto da correção manual (opcional)</label>
+        <textarea id="p-criterios" rows="3" placeholder="Um por linha, com o desconto no fim. Ex.:&#10;sem escala −2&#10;faltou cotagem −1&#10;traço fraco −0,5"></textarea>
+        <p class="mini" style="margin-top:2px">Na correção, a nota do item começa em 10 e cada critério marcado desconta o valor indicado. Você sempre pode ajustar a nota final — quem decide é você.</p>
         <div class="botao-linha"><button id="salvar-prova">Salvar prova ✓</button></div>
       </div>`;
 
@@ -145,6 +148,7 @@ const Provas = (() => {
         itens: selecao.map((id) => ({ questaoId: id, peso: pesos[id] || 1 })),
         cardItens: itens.filter((i) => i.correta),
         praticas: itens.filter((i) => !i.correta),
+        criterios: lerCriterios((document.getElementById('p-criterios') || {}).value),
         code: cfg.nextProvaCode % 100,
         criadaEm: new Date().toISOString(),
       };
@@ -154,6 +158,15 @@ const Provas = (() => {
       App.toast('Prova salva ✓');
       location.hash = '#/prova/' + prova.id;
     };
+  }
+
+  /* "sem escala −2" / "faltou cotagem: 0,5" → { rotulo, desconto } */
+  function lerCriterios(txt) {
+    return (txt || '').split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 12).map((l) => {
+      const m = l.match(/^(.*?)[−\-–:]\s*(\d+(?:[.,]\d+)?)\s*$/);
+      if (!m || !m[1].trim()) return { rotulo: l.replace(/^[−\-•*·]\s*/, ''), desconto: 1 };
+      return { rotulo: m[1].replace(/^[−\-•*·]\s*/, '').trim(), desconto: Math.max(0, Number(m[2].replace(',', '.'))) || 1 };
+    });
   }
 
   async function renderDetalhe(v, id) {

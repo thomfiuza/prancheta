@@ -245,6 +245,13 @@ const Corrigir = (() => {
                 <details class="ajuda-bloco" style="margin:6px 0"><summary>📄 Ver tarefa/enunciado</summary>
                   <img src="${it.questao.imagem}" style="max-width:100%;border-radius:8px;margin-top:6px">
                 </details>` : ''}
+              ${(prova.criterios || []).length ? `
+                <div class="mini" style="margin:8px 0 3px">O que ficou faltando ou errado? Cada marca desconta da nota (que começa em 10):</div>
+                <div>${prova.criterios.map((c) => `
+                  <label class="chip" style="cursor:pointer;margin:0 6px 6px 0;display:inline-flex;gap:5px;align-items:center">
+                    <input type="checkbox" data-crit-k="${k}" data-d="${c.desconto}" data-r="${App.esc(c.rotulo)}" style="margin:0">
+                    <span>${App.esc(c.rotulo)} <strong>(−${String(c.desconto).replace('.', ',')})</strong></span>
+                  </label>`).join('')}</div>` : ''}
               <div class="botao-linha" style="align-items:center">
                 <input type="number" id="nota-prat-${k}" min="0" max="10" step="0.5" placeholder="Nota 0–10" style="width:120px;margin:0">
                 <label class="botao secundario" style="cursor:pointer;margin:0">📷 Foto da resposta
@@ -274,6 +281,15 @@ const Corrigir = (() => {
         const el = document.getElementById('nota-final');
         if (el) el.innerHTML = `<strong>Nota: ${g2.nota.toFixed(1)}</strong> <span class="suave">(${g.acertos}/${g.total} acertos na objetiva${g2.pendentes ? ` · ${g2.pendentes} prática(s) pendente(s)` : ''})</span>`;
       }
+      function coletarDescontos() {
+        const mapa = {};
+        praticas.forEach((it, k) => {
+          const marcados = [...document.querySelectorAll(`[data-crit-k="${k}"]`)].filter((x) => x.checked)
+            .map((x) => `${x.dataset.r} (−${String(x.dataset.d).replace('.', ',')})`);
+          if (marcados.length) mapa[it.questaoId] = marcados;
+        });
+        return mapa;
+      }
       praticas.forEach((it, k) => {
         const notaEl = document.getElementById('nota-prat-' + k);
         if (notaEl) notaEl.oninput = atualizarNotaFinal;
@@ -290,6 +306,21 @@ const Corrigir = (() => {
         };
       });
 
+      /* critérios de desconto: cada marca tira pontos da nota que começa em 10 (ela pode ajustar depois) */
+      document.querySelectorAll('[data-crit-k]').forEach((cb) => {
+        cb.onchange = () => {
+          const k = cb.dataset.critK;
+          const marcados = [...document.querySelectorAll(`[data-crit-k="${k}"]`)].filter((x) => x.checked);
+          if (!marcados.length) return; /* nada marcado = sem sugestão, não pisa na nota digitada */
+          const desc = marcados.reduce((s, x) => s + (Number(x.dataset.d) || 0), 0);
+          const notaEl = document.getElementById('nota-prat-' + k);
+          if (notaEl) {
+            notaEl.value = Math.max(0, Math.round((10 - desc) * 10) / 10);
+            atualizarNotaFinal();
+          }
+        };
+      });
+
       document.getElementById('salvar-corr').onclick = async () => {
         const notasPrat = coletarNotas();
         const g2 = Grading.nota(prova, r.respostas, notasPrat);
@@ -300,7 +331,7 @@ const Corrigir = (() => {
         await DB.put('correcoes', {
           id: uid(), provaId, alunoId: aluno.id, codigoAluno: aluno.codigo,
           respostas: r.respostas, nota: g2.nota, acertos: g.acertos, total: g.total,
-          praticas: notasPrat, fotosPraticas: fotosPrat,
+          praticas: notasPrat, fotosPraticas: fotosPrat, descontos: coletarDescontos(),
           flags, criadaEm: new Date().toISOString(),
         });
         App.toast(`Nota de ${aluno.nome.split(' ')[0]} salva ✓`);

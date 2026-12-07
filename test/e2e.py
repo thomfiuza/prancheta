@@ -270,10 +270,13 @@ def main():
             page.fill("#p-data", "2026-10-22")
             page.locator("#picker .linha", has_text="Questão de teste número 1").click()
             page.locator("#picker .linha", has_text="página 1 de 1").click()
+            page.fill("#p-criterios", "sem escala −2\nfaltou cotagem −1\ntraço fraco −0,5")
             page.click("#salvar-prova")
             page.wait_for_selector("text=Gabarito da parte objetiva")
             prova2 = page.evaluate("(async () => (await DB.all('provas')).find(p => p.titulo.includes('Com desenho')))()")
             assert len(prova2["cardItens"]) == 1 and len(prova2["praticas"]) == 1, prova2
+            assert [c["desconto"] for c in prova2.get("criterios", [])] == [2, 1, 0.5], prova2.get("criterios")
+            log("prova com desenho salva com 3 critérios de desconto ✓")
 
             cartao_png = page.evaluate("""async ([provaId]) => {
               const prova = await DB.get('provas', provaId);
@@ -308,17 +311,22 @@ def main():
             page.wait_for_selector("#salvar-corr", timeout=10000)
             assert "Ana Beatriz Silva" in page.inner_text(".resultado-correcao")
             assert page.locator("#nota-prat-0").count() == 1, "campo de nota da prática não apareceu"
-            page.fill("#nota-prat-0", "8")
-            page.wait_for_selector("text=Nota: 9.0", timeout=5000)
+            # critérios de desconto: marca "sem escala" (−2) e "traço fraco" (−0,5) → sugestão 7,5
+            page.check('[data-crit-k="0"][data-r="sem escala"]')
+            page.check('[data-crit-k="0"][data-r="traço fraco"]')
+            assert page.input_value("#nota-prat-0") == "7.5", page.input_value("#nota-prat-0")
+            page.wait_for_selector("text=Nota: 8.8", timeout=5000)
             page.click("#salvar-corr")
             page.wait_for_selector("#salvar-corr", state="detached", timeout=8000)
             corr2 = page.evaluate("""async ([pid]) =>
               (await DB.all('correcoes')).find(c => c.provaId === pid)
             """, [prova2["id"]])
-            assert corr2["nota"] == 9.0, f"nota combinada errada: {corr2['nota']}"
+            assert corr2["nota"] == 8.8, f"nota combinada errada: {corr2['nota']}"
             prat = list(corr2.get("praticas", {}).values())
-            assert prat == [8], f"nota da prática não registrada: {corr2.get('praticas')}"
-            log("prática avaliada com gabarito na tela: nota final 9,0 (objetiva certa + desenho 8) ✓")
+            assert prat == [7.5], f"nota da prática não registrada: {corr2.get('praticas')}"
+            descontos = list(corr2.get("descontos", {}).values())
+            assert len(descontos) == 1 and len(descontos[0]) == 2, f"descontos não registrados: {corr2.get('descontos')}"
+            log("critérios de desconto: 10 − 2 − 0,5 = 7,5 na prática → nota final 8,8 ✓")
 
             page.click("#nav a[data-rota='diario']")
             page.wait_for_selector("h1:has-text('Diário')")
